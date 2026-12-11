@@ -26,15 +26,6 @@
           <span class="brand-name">pnryNote</span>
         </a>
 
-        <div class="search-wrap" id="search-wrap" hidden>
-          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z"/>
-          </svg>
-          <label for="search-input" class="visually-hidden">Search notes</label>
-          <input id="search-input" type="search" placeholder="Search notes, URLs, #tags (/)" autocomplete="off">
-          <button type="button" id="search-clear" class="icon-btn small" aria-label="Clear search" hidden>&times;</button>
-        </div>
-
         <div class="top-actions">
           <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle color theme" title="Toggle color theme">
             <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
@@ -97,39 +88,17 @@
         <span>Offline — changes will sync automatically when you're back online.</span>
       </div>
 
-      <section class="composer-card" id="composer-dropzone" aria-label="New note">
-        <form id="composer-form">
-          <div class="composer-row">
-            <img id="composer-avatar" class="avatar" src="" alt="" hidden>
-            <div class="composer-body">
-              <label for="composer-text" class="visually-hidden">Write a quick note</label>
-              <textarea
-                id="composer-text"
-                placeholder="Write a quick note, paste a URL, or drop an image... (⌘+Enter to post)"
-                maxlength="20000"
-              ></textarea>
-
-              <div id="composer-previews" class="composer-previews" hidden></div>
-
-              <div class="composer-footer">
-                <div class="composer-tools">
-                  <input id="image-input" type="file" accept="image/*" multiple hidden>
-                  <button type="button" id="attach-image-btn" class="icon-btn" aria-label="Attach images" title="Attach images (up to 4)">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
-                      <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/>
-                      <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m21 15-5-5L5 21"/>
-                    </svg>
-                  </button>
-                  <span id="composer-hint" class="composer-hint"></span>
-                </div>
-
-                <button type="submit" id="post-btn" class="btn-primary">Post</button>
-              </div>
-            </div>
-          </div>
-        </form>
-      </section>
+      <div id="search-bar" class="search-bar" hidden>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z"/>
+          </svg>
+          <label for="search-input" class="visually-hidden">Search notes</label>
+          <input id="search-input" type="search" placeholder="Search notes, URLs, #tags (/)" autocomplete="off">
+          <button type="button" id="search-clear" class="icon-btn small" aria-label="Clear search" hidden>&times;</button>
+        </div>
+        <button type="button" id="search-done-btn" class="btn-ghost">Done</button>
+      </div>
 
       <nav class="filter-bar" aria-label="Filter notes">
         <button type="button" class="filter-chip active" data-filter="all">All</button>
@@ -144,8 +113,98 @@
           <div class="skeleton-card"></div>
         </div>
       </section>
+
+      <div id="feed-footer" class="feed-footer" hidden>
+        <div id="feed-sentinel" class="feed-sentinel" aria-hidden="true"></div>
+        <button type="button" id="load-more-btn" class="btn-secondary" hidden>Load more notes</button>
+        <span id="feed-footer-status" class="feed-footer-status"></span>
+      </div>
     </main>
   </div>
+
+  <!-- Floating Glass Bottom Bar -->
+  <nav id="floating-bar" class="floating-bar" aria-label="Primary navigation" hidden>
+    <button type="button" id="nav-home-btn" class="floating-bar-btn active">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>
+      </svg>
+      <span>Home</span>
+    </button>
+    <button type="button" id="nav-search-btn" class="floating-bar-btn">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z"/>
+      </svg>
+      <span>Search</span>
+    </button>
+    <button type="button" id="nav-post-btn" class="floating-bar-btn">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+      </svg>
+      <span>Post</span>
+    </button>
+    <button type="button" id="nav-user-btn" class="floating-bar-btn">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/>
+      </svg>
+      <span>User</span>
+    </button>
+  </nav>
+
+  <!-- Compose Note Dialog -->
+  <dialog id="compose-dialog" class="modal-dialog" closedby="any" aria-labelledby="compose-dialog-title">
+    <form id="composer-form" class="dialog-panel">
+      <div class="dialog-header">
+        <h2 id="compose-dialog-title">New note</h2>
+        <button type="button" class="icon-btn small" data-close-dialog="compose-dialog" aria-label="Close">&times;</button>
+      </div>
+      <div id="composer-dropzone" class="composer-body">
+        <img id="composer-avatar" class="avatar" src="" alt="" hidden>
+        <label for="composer-text" class="visually-hidden">Write a quick note</label>
+        <textarea
+          id="composer-text"
+          placeholder="Write a quick note, paste a URL, or drop an image... (⌘+Enter to post)"
+          maxlength="20000"
+        ></textarea>
+        <div id="composer-previews" class="composer-previews" hidden></div>
+      </div>
+      <div class="composer-footer">
+        <div class="composer-tools">
+          <input id="image-input" type="file" accept="image/*" multiple hidden>
+          <button type="button" id="attach-image-btn" class="icon-btn" aria-label="Attach images" title="Attach images (up to 4)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/>
+              <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m21 15-5-5L5 21"/>
+            </svg>
+          </button>
+          <span id="composer-hint" class="composer-hint"></span>
+        </div>
+        <button type="submit" id="post-btn" class="btn-primary">Post</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- User Account Dialog -->
+  <dialog id="user-dialog" class="modal-dialog" closedby="any" aria-labelledby="user-dialog-title">
+    <div class="dialog-panel">
+      <div class="dialog-header">
+        <h2 id="user-dialog-title">Account</h2>
+        <button type="button" class="icon-btn small" data-close-dialog="user-dialog" aria-label="Close">&times;</button>
+      </div>
+      <div class="user-dialog-profile">
+        <img id="user-dialog-avatar" class="avatar" src="" alt="" hidden>
+        <div>
+          <div id="user-dialog-name" class="user-dialog-name">Signed in</div>
+          <div id="user-dialog-email" class="user-dialog-email"></div>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="user-theme-toggle" class="btn-secondary">Toggle theme</button>
+        <button type="button" id="user-sign-out-btn" class="btn-danger">Sign out</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- Edit Note Dialog -->
   <dialog id="edit-dialog" class="modal-dialog" closedby="any" aria-labelledby="edit-dialog-title">

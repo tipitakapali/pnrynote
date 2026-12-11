@@ -18,12 +18,17 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  getDocs,
   onSnapshot,
   query,
   orderBy,
+  limit,
+  startAfter,
+  where,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
+const PAGE_SIZE = 20;
 const MAX_IMAGES = 4;
 const MAX_IMAGE_DIM = 1024;
 const MAX_DATA_URL_CHARS = 180000;
@@ -33,11 +38,25 @@ const URL_REGEX = /https?:\/\/[^\s<>"')\]}]+/gi;
 const TAG_REGEX = /(?:^|[\s(])#([a-zA-Z0-9_\u00C0-\u024F\u0E00-\u0E7F-]{1,40})/g;
 
 // DOM elements
+const topBar = document.querySelector(".top-bar");
 const authView = document.getElementById("auth-view");
 const appView = document.getElementById("app-view");
-const searchWrap = document.getElementById("search-wrap");
+const searchBar = document.getElementById("search-bar");
 const searchInput = document.getElementById("search-input");
 const searchClear = document.getElementById("search-clear");
+const searchDoneBtn = document.getElementById("search-done-btn");
+const floatingBar = document.getElementById("floating-bar");
+const navHomeBtn = document.getElementById("nav-home-btn");
+const navSearchBtn = document.getElementById("nav-search-btn");
+const navPostBtn = document.getElementById("nav-post-btn");
+const navUserBtn = document.getElementById("nav-user-btn");
+const composeDialog = document.getElementById("compose-dialog");
+const userDialog = document.getElementById("user-dialog");
+const userDialogAvatar = document.getElementById("user-dialog-avatar");
+const userDialogName = document.getElementById("user-dialog-name");
+const userDialogEmail = document.getElementById("user-dialog-email");
+const userThemeToggle = document.getElementById("user-theme-toggle");
+const userSignOutBtn = document.getElementById("user-sign-out-btn");
 const userMenu = document.getElementById("user-menu");
 const userAvatar = document.getElementById("user-avatar");
 const userNameEl = document.getElementById("user-name");
@@ -64,6 +83,10 @@ const postBtn = document.getElementById("post-btn");
 const tagFilters = document.getElementById("tag-filters");
 const notesFeed = document.getElementById("notes-feed");
 const feedLoading = document.getElementById("feed-loading");
+const feedFooter = document.getElementById("feed-footer");
+const feedSentinel = document.getElementById("feed-sentinel");
+const loadMoreBtn = document.getElementById("load-more-btn");
+const feedFooterStatus = document.getElementById("feed-footer-status");
 
 const editDialog = document.getElementById("edit-dialog");
 const editForm = document.getElementById("edit-form");
@@ -81,12 +104,21 @@ const state = {
   demoMode: false,
   user: null,
   notes: [],
+  pinnedNotes: [],
+  liveNotes: [],
+  olderNotes: [],
+  lastCursorDoc: null,
+  hasMore: false,
+  isLoadingMore: false,
+  hasLoadedOlderPages: false,
+  demoVisibleCount: PAGE_SIZE,
   filterMode: "all", // "all" | "pinned"
   selectedTag: null,
   searchQuery: "",
   pendingImages: [], // { file, previewUrl }
   editingNoteId: null,
   deletingNoteId: null,
+  unsubscribePinned: null,
   unsubscribeNotes: null,
   isPosting: false
 };
@@ -116,7 +148,7 @@ function setStoredColorScheme(value) {
   } catch (_) {}
 }
 
-themeToggle.addEventListener("click", () => {
+function toggleColorTheme() {
   const systemScheme = darkMedia.matches ? "dark" : "light";
   const currentRendered = getStoredColorScheme() ?? systemScheme;
   const target = currentRendered === "dark" ? "light" : "dark";
@@ -128,7 +160,10 @@ themeToggle.addEventListener("click", () => {
     setStoredColorScheme(target);
     colorSchemeMeta.content = target;
   }
-});
+}
+
+themeToggle.addEventListener("click", toggleColorTheme);
+userThemeToggle.addEventListener("click", toggleColorTheme);
 
 window.addEventListener("storage", (event) => {
   if (event.key === "color-scheme") {
@@ -390,6 +425,63 @@ searchClear.addEventListener("click", () => {
   searchInput.focus();
 });
 
+function setSearchOpen(open) {
+  searchBar.hidden = !open;
+  navHomeBtn.classList.toggle("active", !open);
+  navSearchBtn.classList.toggle("active", open);
+  if (open) {
+    searchInput.focus();
+  } else {
+    searchInput.value = "";
+    state.searchQuery = "";
+    searchClear.hidden = true;
+    renderFeed();
+  }
+}
+
+searchDoneBtn.addEventListener("click", () => setSearchOpen(false));
+
+navHomeBtn.addEventListener("click", () => {
+  if (!searchBar.hidden) setSearchOpen(false);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+navSearchBtn.addEventListener("click", () => {
+  setSearchOpen(searchBar.hidden);
+});
+
+navPostBtn.addEventListener("click", () => {
+  composeDialog.showModal();
+  composerText.focus();
+});
+
+navUserBtn.addEventListener("click", () => {
+  userDialog.showModal();
+});
+
+let lastScrollY = window.scrollY;
+window.addEventListener(
+  "scroll",
+  () => {
+    if (floatingBar.hidden) return;
+    const currentY = window.scrollY;
+    if (currentY < 24) {
+      floatingBar.classList.remove("is-hidden");
+      lastScrollY = currentY;
+      return;
+    }
+    const delta = currentY - lastScrollY;
+    if (delta > 12) {
+      floatingBar.classList.add("is-hidden");
+      lastScrollY = currentY;
+    } else if (delta < -12) {
+      floatingBar.classList.remove("is-hidden");
+      lastScrollY = currentY;
+    }
+  },
+  { passive: true }
+);
+
 document.addEventListener("keydown", (event) => {
   if (
     event.key === "/" &&
@@ -398,7 +490,7 @@ document.addEventListener("keydown", (event) => {
     document.activeElement?.tagName !== "TEXTAREA"
   ) {
     event.preventDefault();
-    searchInput.focus();
+    setSearchOpen(true);
   }
 });
 
@@ -558,6 +650,35 @@ function renderFeed() {
 
   for (const note of visible) {
     notesFeed.appendChild(buildNoteCard(note));
+  }
+
+  updateFeedFooter();
+}
+
+function updateFeedFooter() {
+  if (state.notes.length === 0) {
+    feedFooter.hidden = true;
+    return;
+  }
+
+  const isFiltering =
+    state.filterMode === "pinned" || state.selectedTag !== null || state.searchQuery.length > 0;
+
+  feedFooter.hidden = !state.hasMore && !state.isLoadingMore && state.notes.length <= PAGE_SIZE;
+
+  if (state.isLoadingMore) {
+    loadMoreBtn.hidden = true;
+    feedFooterStatus.textContent = "Loading more...";
+  } else if (state.hasMore) {
+    loadMoreBtn.hidden = false;
+    loadMoreBtn.textContent = isFiltering ? "Load more older notes" : "Load more notes";
+    feedFooterStatus.textContent = "";
+  } else if (state.notes.length > PAGE_SIZE) {
+    loadMoreBtn.hidden = true;
+    feedFooterStatus.textContent = "All notes loaded";
+  } else {
+    loadMoreBtn.hidden = true;
+    feedFooterStatus.textContent = "";
   }
 }
 
@@ -751,6 +872,12 @@ composerForm.addEventListener("submit", async (event) => {
       updateFilterUI();
       renderFeed();
     } else if (state.user) {
+      if (state.hasLoadedOlderPages && state.liveNotes.length >= PAGE_SIZE) {
+        const tailNote = state.liveNotes[PAGE_SIZE - 1];
+        if (!state.olderNotes.some((n) => n.id === tailNote.id)) {
+          state.olderNotes.unshift(tailNote);
+        }
+      }
       const notesCol = collection(db, "users", state.user.uid, "notes");
       const noteRef = doc(notesCol);
 
@@ -770,6 +897,7 @@ composerForm.addEventListener("submit", async (event) => {
     composerText.value = "";
     clearPendingImages();
     updateComposerHint();
+    if (composeDialog.open) composeDialog.close();
   } catch (err) {
     console.error(err);
     showToast("Failed to post note");
@@ -808,6 +936,16 @@ editForm.addEventListener("submit", async (event) => {
         tags,
         updatedAt: serverTimestamp()
       });
+      const olderTarget = state.olderNotes.find((n) => n.id === noteId);
+      if (olderTarget) {
+        olderTarget.text = newText;
+        olderTarget.urls = urls;
+        olderTarget.tags = tags;
+        olderTarget.updatedAt = new Date();
+        rebuildMergedNotes();
+        updateFilterUI();
+        renderFeed();
+      }
     }
     editDialog.close();
     showToast("Note updated");
@@ -824,10 +962,17 @@ async function handleTogglePin(note) {
       saveDemoNotes();
       renderFeed();
     } else if (state.user) {
+      const nextPinned = !note.isPinned;
       await updateDoc(doc(db, "users", state.user.uid, "notes", note.id), {
-        isPinned: !note.isPinned,
+        isPinned: nextPinned,
         updatedAt: serverTimestamp()
       });
+      const olderTarget = state.olderNotes.find((n) => n.id === note.id);
+      if (olderTarget) {
+        olderTarget.isPinned = nextPinned;
+        rebuildMergedNotes();
+        renderFeed();
+      }
     }
   } catch (err) {
     console.error(err);
@@ -847,6 +992,13 @@ confirmDeleteBtn.addEventListener("click", async () => {
       renderFeed();
     } else if (state.user) {
       await deleteDoc(doc(db, "users", state.user.uid, "notes", noteId));
+      const beforeLen = state.olderNotes.length;
+      state.olderNotes = state.olderNotes.filter((n) => n.id !== noteId);
+      if (state.olderNotes.length !== beforeLen) {
+        rebuildMergedNotes();
+        updateFilterUI();
+        renderFeed();
+      }
     }
     deleteDialog.close();
     showToast("Note deleted");
@@ -895,11 +1047,16 @@ function saveDemoNotes() {
 function enterDemoMode() {
   state.demoMode = true;
   state.notes = loadDemoNotes();
+  topBar.hidden = true;
   authView.hidden = true;
   appView.hidden = false;
-  searchWrap.hidden = false;
+  floatingBar.hidden = false;
+  floatingBar.classList.remove("is-hidden");
   userMenu.hidden = true;
   demoBanner.hidden = false;
+  userDialogName.textContent = "Demo Mode";
+  userDialogEmail.textContent = "Local browser storage only";
+  userDialogAvatar.hidden = true;
   updateFilterUI();
   renderFeed();
   updateComposerHint();
@@ -909,51 +1066,179 @@ function exitDemoMode() {
   state.demoMode = false;
   state.notes = [];
   demoBanner.hidden = true;
+  topBar.hidden = false;
   appView.hidden = true;
-  searchWrap.hidden = true;
+  floatingBar.hidden = true;
+  setSearchOpen(false);
   authView.hidden = false;
 }
 
 demoModeBtn.addEventListener("click", enterDemoMode);
 exitDemoBtn.addEventListener("click", exitDemoMode);
 
+function mapNoteDoc(docSnap) {
+  const data = docSnap.data();
+  return {
+    id: docSnap.id,
+    ...data,
+    createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(),
+    updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date()
+  };
+}
+
+function rebuildMergedNotes() {
+  const seen = new Set();
+  const merged = [];
+
+  const sortedPinned = [...state.pinnedNotes].sort(
+    (a, b) => (b.createdAt?.getTime?.() || 0) - (a.createdAt?.getTime?.() || 0)
+  );
+
+  for (const n of sortedPinned) {
+    if (!seen.has(n.id)) {
+      seen.add(n.id);
+      merged.push(n);
+    }
+  }
+  for (const n of state.liveNotes) {
+    if (!seen.has(n.id)) {
+      seen.add(n.id);
+      merged.push(n);
+    }
+  }
+  for (const n of state.olderNotes) {
+    if (!seen.has(n.id)) {
+      seen.add(n.id);
+      merged.push(n);
+    }
+  }
+  state.notes = merged;
+}
+
+async function loadMoreNotes() {
+  if (!state.hasMore || state.isLoadingMore) return;
+
+  if (state.demoMode) {
+    state.demoVisibleCount += PAGE_SIZE;
+    state.hasMore = false;
+    renderFeed();
+    return;
+  }
+
+  if (!state.user || !state.lastCursorDoc) return;
+
+  state.isLoadingMore = true;
+  updateFeedFooter();
+
+  try {
+    const q = query(
+      collection(db, "users", state.user.uid, "notes"),
+      orderBy("createdAt", "desc"),
+      startAfter(state.lastCursorDoc),
+      limit(PAGE_SIZE + 1)
+    );
+    const snap = await getDocs(q);
+    const pageDocs = snap.docs.slice(0, PAGE_SIZE);
+    const existingIds = new Set(state.olderNotes.map((n) => n.id));
+
+    for (const d of pageDocs) {
+      if (!existingIds.has(d.id)) {
+        state.olderNotes.push(mapNoteDoc(d));
+      }
+    }
+
+    if (pageDocs.length > 0) {
+      state.lastCursorDoc = pageDocs[pageDocs.length - 1];
+    }
+    state.hasMore = snap.docs.length > PAGE_SIZE;
+    state.hasLoadedOlderPages = true;
+    rebuildMergedNotes();
+    updateFilterUI();
+    renderFeed();
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to load more notes");
+  } finally {
+    state.isLoadingMore = false;
+    updateFeedFooter();
+  }
+}
+
+loadMoreBtn.addEventListener("click", loadMoreNotes);
+
+const feedObserver = new IntersectionObserver(
+  (entries) => {
+    if (entries.some((e) => e.isIntersecting) && !appView.hidden && state.hasMore && !state.isLoadingMore) {
+      loadMoreNotes();
+    }
+  },
+  { rootMargin: "300px" }
+);
+feedObserver.observe(feedSentinel);
+
 // --- Firebase Initialization & Auth ---
 function showSignedInUI(user) {
   state.user = user;
+  state.pinnedNotes = [];
+  state.liveNotes = [];
+  state.olderNotes = [];
+  state.lastCursorDoc = null;
+  state.hasMore = false;
+  state.isLoadingMore = false;
+  state.hasLoadedOlderPages = false;
+
+  topBar.hidden = true;
   authView.hidden = true;
   appView.hidden = false;
-  searchWrap.hidden = false;
+  floatingBar.hidden = false;
+  floatingBar.classList.remove("is-hidden");
   userMenu.hidden = false;
   demoBanner.hidden = true;
 
   userNameEl.textContent = user.displayName || user.email || "Signed in";
+  userDialogName.textContent = user.displayName || "Signed in";
+  userDialogEmail.textContent = user.email || "";
   if (user.photoURL) {
     userAvatar.src = user.photoURL;
     userAvatar.hidden = false;
+    userDialogAvatar.src = user.photoURL;
+    userDialogAvatar.hidden = false;
     composerAvatar.src = user.photoURL;
     composerAvatar.hidden = false;
   } else {
     userAvatar.hidden = true;
+    userDialogAvatar.hidden = true;
     composerAvatar.hidden = true;
   }
 
   feedLoading.hidden = false;
-  const q = query(
-    collection(db, "users", user.uid, "notes"),
-    orderBy("createdAt", "desc")
-  );
-  state.unsubscribeNotes = onSnapshot(
-    q,
+  const notesCol = collection(db, "users", user.uid, "notes");
+
+  const pinnedQuery = query(notesCol, where("isPinned", "==", true));
+  state.unsubscribePinned = onSnapshot(
+    pinnedQuery,
     (snapshot) => {
-      state.notes = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          ...data,
-          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(),
-          updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date()
-        };
-      });
+      state.pinnedNotes = snapshot.docs.map(mapNoteDoc);
+      rebuildMergedNotes();
+      updateFilterUI();
+      renderFeed();
+    },
+    (err) => {
+      console.error(err);
+    }
+  );
+
+  const recentQuery = query(notesCol, orderBy("createdAt", "desc"), limit(PAGE_SIZE + 1));
+  state.unsubscribeNotes = onSnapshot(
+    recentQuery,
+    (snapshot) => {
+      const pageDocs = snapshot.docs.slice(0, PAGE_SIZE);
+      state.liveNotes = pageDocs.map(mapNoteDoc);
+      if (!state.hasLoadedOlderPages) {
+        state.hasMore = snapshot.docs.length > PAGE_SIZE;
+        state.lastCursorDoc = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+      }
+      rebuildMergedNotes();
       updateFilterUI();
       renderFeed();
     },
@@ -967,15 +1252,27 @@ function showSignedInUI(user) {
 }
 
 function showSignedOutUI() {
+  if (state.unsubscribePinned) {
+    state.unsubscribePinned();
+    state.unsubscribePinned = null;
+  }
   if (state.unsubscribeNotes) {
     state.unsubscribeNotes();
     state.unsubscribeNotes = null;
   }
   state.user = null;
   state.notes = [];
+  state.pinnedNotes = [];
+  state.liveNotes = [];
+  state.olderNotes = [];
+  state.lastCursorDoc = null;
+  state.hasMore = false;
+  state.hasLoadedOlderPages = false;
+  topBar.hidden = false;
   authView.hidden = false;
   appView.hidden = true;
-  searchWrap.hidden = true;
+  floatingBar.hidden = true;
+  searchBar.hidden = true;
   userMenu.hidden = true;
 }
 
@@ -1012,6 +1309,14 @@ if (!state.configured) {
   });
 
   signOutBtn.addEventListener("click", () => signOut(auth));
+  userSignOutBtn.addEventListener("click", () => {
+    userDialog.close();
+    if (state.demoMode) {
+      exitDemoMode();
+    } else {
+      signOut(auth);
+    }
+  });
 
   onAuthStateChanged(auth, (user) => {
     if (user) {

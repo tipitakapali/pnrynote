@@ -16,6 +16,12 @@ enum NotesRepositoryError: LocalizedError {
     }
 }
 
+struct NotesPage {
+    let notes: [Note]
+    let lastDocument: DocumentSnapshot?
+    let hasMore: Bool
+}
+
 final class NotesRepository {
     private var db: Firestore { Firestore.firestore() }
 
@@ -23,13 +29,38 @@ final class NotesRepository {
         db.collection("users").document(uid).collection("notes")
     }
 
-    func listenNotes(
+    func listenRecentNotes(
+        uid: String,
+        limit: Int = AppConstants.notesPageSize,
+        onChange: @escaping (_ notes: [Note], _ lastDocument: DocumentSnapshot?, _ hasMore: Bool) -> Void,
+        onError: @escaping (Error) -> Void
+    ) -> ListenerRegistration {
+        notesCollection(uid: uid)
+            .order(by: "createdAt", descending: true)
+            .limit(to: limit + 1)
+            .addSnapshotListener { snapshot, error in
+                if let error {
+                    onError(error)
+                    return
+                }
+                guard let documents = snapshot?.documents else {
+                    onChange([], nil, false)
+                    return
+                }
+                let hasMore = documents.count > limit
+                let pageDocs = Array(documents.prefix(limit))
+                let notes = pageDocs.compactMap { try? $0.data(as: Note.self) }
+                onChange(notes, pageDocs.last, hasMore)
+            }
+    }
+
+    func listenPinnedNotes(
         uid: String,
         onChange: @escaping ([Note]) -> Void,
         onError: @escaping (Error) -> Void
     ) -> ListenerRegistration {
         notesCollection(uid: uid)
-            .order(by: "createdAt", descending: true)
+            .whereField("isPinned", isEqualTo: true)
             .addSnapshotListener { snapshot, error in
                 if let error {
                     onError(error)
@@ -42,6 +73,23 @@ final class NotesRepository {
                 let notes = documents.compactMap { try? $0.data(as: Note.self) }
                 onChange(notes)
             }
+    }
+
+    func fetchOlderNotes(
+        uid: String,
+        after cursor: DocumentSnapshot,
+        limit: Int = AppConstants.notesPageSize
+    ) async throws -> NotesPage {
+        let snapshot = try await notesCollection(uid: uid)
+            .order(by: "createdAt", descending: true)
+            .start(afterDocument: cursor)
+            .limit(to: limit + 1)
+            .getDocuments()
+
+        let hasMore = snapshot.documents.count > limit
+        let pageDocs = Array(snapshot.documents.prefix(limit))
+        let notes = pageDocs.compactMap { try? $0.data(as: Note.self) }
+        return NotesPage(notes: notes, lastDocument: pageDocs.last, hasMore: hasMore)
     }
 
     func createNote(
