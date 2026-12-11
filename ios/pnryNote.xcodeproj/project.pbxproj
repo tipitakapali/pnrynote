@@ -1,0 +1,510 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0835EF4AFA20BD9F43CDFAED /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 48A6814DF80632855F66961C /* FirebaseFirestore */; };
+		0ECDA20D766C088BBF20DD83 /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9CA23F89E79E35E9B52867 /* Note.swift */; };
+		171FAC97F2EC0E1CF4727E3E /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11BA39A6E4814FD11036D2 /* SignInView.swift */; };
+		1BB80416F546F7A88B495C0C /* NotesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C590479967CB9A4ACEF427A5 /* NotesRepository.swift */; };
+		2F57E16B606DFDD07EFFF919 /* pnryNoteShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 57FB55ADDAA2ADE4A91D3070 /* pnryNoteShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		3AE55E526748C7A2B0B9A142 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6012345678902 /* FirebaseFirestore */; };
+		3CFFDB10216AEADEFBB5E006 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6012345678901 /* FirebaseAuth */; };
+		48E12F1CB2FE9AA68B41C2D4 /* FirebaseBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5D62E19C9F5CAEA0094700 /* FirebaseBootstrap.swift */; };
+		497A3DB3863CB209D63C0D06 /* EditNoteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 484E99A2AA6DD841F881D951 /* EditNoteSheet.swift */; };
+		49D791C976D1FE4B0BA06585 /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3B661AEF03EE508501A895 /* AppConstants.swift */; };
+		75F7904381CF1065A3472469 /* SetupRequiredView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17614A5E3885E2B1090E781 /* SetupRequiredView.swift */; };
+		7CB70428277692B17270794D /* FirebaseBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5D62E19C9F5CAEA0094700 /* FirebaseBootstrap.swift */; };
+		816B862BB1A07826562003EB /* ComposerCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D1C14D5EE101AC2BB3E1D8C /* ComposerCardView.swift */; };
+		8263CCAB488F3E364A7719D3 /* LinkPreviewCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 627BF60AF2D77AE3F8F4F4F5 /* LinkPreviewCardView.swift */; };
+		8BE818E590240FD88380781A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 196A1AA79B2F6CA186E2C2D0 /* Assets.xcassets */; };
+		8D08EA5801D460974131FA55 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 67C1E64D3DA53F41B18DD628 /* FirebaseAuth */; };
+		933CB18581B5566299BBAF3F /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61257EBB903EBE38903EF5BF /* ShareViewController.swift */; };
+		95C07C8A4E01996B10B99122 /* ImageLightboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F3F2853EDC20E4D1C5E1383 /* ImageLightboxView.swift */; };
+		9ABB1BF9084760123EED97A9 /* pnryNoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C183726E4B4C6491BB9D3AB8 /* pnryNoteApp.swift */; };
+		A74D9BF2C911F639C1BBE6BD /* NoteRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAE1174E5E1862A0BC6A1AA /* NoteRowView.swift */; };
+		B7850F50091AAA83683E6B94 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 17A7F7BF2653FCC4AD966684 /* GoogleService-Info.plist */; };
+		B78F287DECE078ECD96998A2 /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3B661AEF03EE508501A895 /* AppConstants.swift */; };
+		C07A9898F9E1C29B5C0B0BBF /* TimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F04F3435857C7E5F9ED6BD /* TimelineView.swift */; };
+		C2A231099C324836C8BBEA2E /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = C3F697DE2718EA21729FD5F2 /* GoogleSignIn */; };
+		CB421796761AE6D18BA4349A /* NotesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C590479967CB9A4ACEF427A5 /* NotesRepository.swift */; };
+		DF2CEF7647A3ED0336EED7BC /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 17A7F7BF2653FCC4AD966684 /* GoogleService-Info.plist */; };
+		E92DDDB5BBFFAAB053F81E30 /* TimelineViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949B91D7291723B290440A20 /* TimelineViewModel.swift */; };
+		FC182C6D368CF67DFA9E421E /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9CA23F89E79E35E9B52867 /* Note.swift */; };
+		FC9570AEE607B8C320CD26A6 /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FCE9872146632C35FF9DBD8 /* AuthManager.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3E10D36E4F6452B279A41A09 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1781F676DEDF5767F3243DB0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6AF146342AD719B68633D9B5;
+			remoteInfo = pnryNoteShareExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		30743657DD9DF8FEAC200DA3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				2F57E16B606DFDD07EFFF919 /* pnryNoteShareExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0B4F12446FECB2BF11361151 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = pnryNoteShareExtension/Info.plist; sourceTree = "<group>"; };
+		12DBD3B1044731B8C35C4B03 /* pnryNote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = pnryNote.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		17A7F7BF2653FCC4AD966684 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "pnryNote/GoogleService-Info.plist"; sourceTree = "<group>"; };
+		196A1AA79B2F6CA186E2C2D0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = pnryNote/Assets.xcassets; sourceTree = "<group>"; };
+		3537E854AF106EBE9211AC31 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = pnryNote/Info.plist; sourceTree = "<group>"; };
+		484E99A2AA6DD841F881D951 /* EditNoteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EditNoteSheet.swift; path = pnryNote/Views/EditNoteSheet.swift; sourceTree = "<group>"; };
+		52DFE0F410B9144362141D0D /* pnryNoteShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = pnryNoteShareExtension.entitlements; path = pnryNoteShareExtension/pnryNoteShareExtension.entitlements; sourceTree = "<group>"; };
+		57FB55ADDAA2ADE4A91D3070 /* pnryNoteShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = pnryNoteShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5D65EC680D4E16792CA781D7 /* pnryNote.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = pnryNote.entitlements; path = pnryNote/pnryNote.entitlements; sourceTree = "<group>"; };
+		5F3F2853EDC20E4D1C5E1383 /* ImageLightboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ImageLightboxView.swift; path = pnryNote/Views/ImageLightboxView.swift; sourceTree = "<group>"; };
+		61257EBB903EBE38903EF5BF /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareViewController.swift; path = pnryNoteShareExtension/ShareViewController.swift; sourceTree = "<group>"; };
+		627BF60AF2D77AE3F8F4F4F5 /* LinkPreviewCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LinkPreviewCardView.swift; path = pnryNote/Views/LinkPreviewCardView.swift; sourceTree = "<group>"; };
+		7E9CA23F89E79E35E9B52867 /* Note.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Note.swift; path = Shared/Note.swift; sourceTree = "<group>"; };
+		8B5D62E19C9F5CAEA0094700 /* FirebaseBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FirebaseBootstrap.swift; path = Shared/FirebaseBootstrap.swift; sourceTree = "<group>"; };
+		949B91D7291723B290440A20 /* TimelineViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TimelineViewModel.swift; path = pnryNote/TimelineViewModel.swift; sourceTree = "<group>"; };
+		9D1C14D5EE101AC2BB3E1D8C /* ComposerCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ComposerCardView.swift; path = pnryNote/Views/ComposerCardView.swift; sourceTree = "<group>"; };
+		9FCE9872146632C35FF9DBD8 /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AuthManager.swift; path = pnryNote/AuthManager.swift; sourceTree = "<group>"; };
+		BAAE1174E5E1862A0BC6A1AA /* NoteRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteRowView.swift; path = pnryNote/Views/NoteRowView.swift; sourceTree = "<group>"; };
+		C183726E4B4C6491BB9D3AB8 /* pnryNoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = pnryNoteApp.swift; path = pnryNote/pnryNoteApp.swift; sourceTree = "<group>"; };
+		C590479967CB9A4ACEF427A5 /* NotesRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotesRepository.swift; path = Shared/NotesRepository.swift; sourceTree = "<group>"; };
+		CC0011223344556677889901 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Base.xcconfig; path = Config/Base.xcconfig; sourceTree = "<group>"; };
+		CA11BA39A6E4814FD11036D2 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SignInView.swift; path = pnryNote/Views/SignInView.swift; sourceTree = "<group>"; };
+		E17614A5E3885E2B1090E781 /* SetupRequiredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SetupRequiredView.swift; path = pnryNote/Views/SetupRequiredView.swift; sourceTree = "<group>"; };
+		EC3B661AEF03EE508501A895 /* AppConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppConstants.swift; path = Shared/AppConstants.swift; sourceTree = "<group>"; };
+		F0F04F3435857C7E5F9ED6BD /* TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TimelineView.swift; path = pnryNote/Views/TimelineView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8D559DD42EEC179AF0A55B8E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8D08EA5801D460974131FA55 /* FirebaseAuth in Frameworks */,
+				0835EF4AFA20BD9F43CDFAED /* FirebaseFirestore in Frameworks */,
+				C2A231099C324836C8BBEA2E /* GoogleSignIn in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA2FAB33A0F2DDAA68691078 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3CFFDB10216AEADEFBB5E006 /* FirebaseAuth in Frameworks */,
+				3AE55E526748C7A2B0B9A142 /* FirebaseFirestore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2DBB2C320F025F9EDDCF4638 = {
+			isa = PBXGroup;
+			children = (
+				EC3B661AEF03EE508501A895 /* AppConstants.swift */,
+				7E9CA23F89E79E35E9B52867 /* Note.swift */,
+				8B5D62E19C9F5CAEA0094700 /* FirebaseBootstrap.swift */,
+				C590479967CB9A4ACEF427A5 /* NotesRepository.swift */,
+				C183726E4B4C6491BB9D3AB8 /* pnryNoteApp.swift */,
+				9FCE9872146632C35FF9DBD8 /* AuthManager.swift */,
+				949B91D7291723B290440A20 /* TimelineViewModel.swift */,
+				E17614A5E3885E2B1090E781 /* SetupRequiredView.swift */,
+				CA11BA39A6E4814FD11036D2 /* SignInView.swift */,
+				F0F04F3435857C7E5F9ED6BD /* TimelineView.swift */,
+				9D1C14D5EE101AC2BB3E1D8C /* ComposerCardView.swift */,
+				BAAE1174E5E1862A0BC6A1AA /* NoteRowView.swift */,
+				627BF60AF2D77AE3F8F4F4F5 /* LinkPreviewCardView.swift */,
+				484E99A2AA6DD841F881D951 /* EditNoteSheet.swift */,
+				5F3F2853EDC20E4D1C5E1383 /* ImageLightboxView.swift */,
+				61257EBB903EBE38903EF5BF /* ShareViewController.swift */,
+				196A1AA79B2F6CA186E2C2D0 /* Assets.xcassets */,
+				17A7F7BF2653FCC4AD966684 /* GoogleService-Info.plist */,
+				3537E854AF106EBE9211AC31 /* Info.plist */,
+				0B4F12446FECB2BF11361151 /* Info.plist */,
+				5D65EC680D4E16792CA781D7 /* pnryNote.entitlements */,
+				52DFE0F410B9144362141D0D /* pnryNoteShareExtension.entitlements */,
+				CC0011223344556677889901 /* Base.xcconfig */,
+				8C022948E07887E31192ABBE /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8C022948E07887E31192ABBE /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				12DBD3B1044731B8C35C4B03 /* pnryNote.app */,
+				57FB55ADDAA2ADE4A91D3070 /* pnryNoteShareExtension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0A1D1B958922F39EFB59FFBA /* pnryNote */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C984843A9CF915DAA65EDA8 /* Build configuration list for PBXNativeTarget "pnryNote" */;
+			buildPhases = (
+				C5459B89CEFDD994ADAF9BE2 /* Sources */,
+				8D559DD42EEC179AF0A55B8E /* Frameworks */,
+				F631AA1EB59CA78A63BB2E35 /* Resources */,
+				30743657DD9DF8FEAC200DA3 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				371CAA91518AC13263EC1F42 /* PBXTargetDependency */,
+			);
+			name = pnryNote;
+			packageProductDependencies = (
+				67C1E64D3DA53F41B18DD628 /* FirebaseAuth */,
+				48A6814DF80632855F66961C /* FirebaseFirestore */,
+				C3F697DE2718EA21729FD5F2 /* GoogleSignIn */,
+			);
+			productName = pnryNote;
+			productReference = 12DBD3B1044731B8C35C4B03 /* pnryNote.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6AF146342AD719B68633D9B5 /* pnryNoteShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A95E4E37E1116B3687CF3FA9 /* Build configuration list for PBXNativeTarget "pnryNoteShareExtension" */;
+			buildPhases = (
+				28F65DCBBD58870136C3F60D /* Sources */,
+				EA2FAB33A0F2DDAA68691078 /* Frameworks */,
+				539AD11BB7D46799B1AB428B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = pnryNoteShareExtension;
+			packageProductDependencies = (
+				A1B2C3D4E5F6012345678901 /* FirebaseAuth */,
+				A1B2C3D4E5F6012345678902 /* FirebaseFirestore */,
+			);
+			productName = pnryNoteShareExtension;
+			productReference = 57FB55ADDAA2ADE4A91D3070 /* pnryNoteShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1781F676DEDF5767F3243DB0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 312AEC4A30A709044C1B251A /* Build configuration list for PBXProject "pnryNote" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 2DBB2C320F025F9EDDCF4638;
+			packageReferences = (
+				64F582A3B6A6DCE663A1E3AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				02319547CC48947E97B29A57 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
+			productRefGroup = 8C022948E07887E31192ABBE /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0A1D1B958922F39EFB59FFBA /* pnryNote */,
+				6AF146342AD719B68633D9B5 /* pnryNoteShareExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		539AD11BB7D46799B1AB428B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7850F50091AAA83683E6B94 /* GoogleService-Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F631AA1EB59CA78A63BB2E35 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8BE818E590240FD88380781A /* Assets.xcassets in Resources */,
+				DF2CEF7647A3ED0336EED7BC /* GoogleService-Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		28F65DCBBD58870136C3F60D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B78F287DECE078ECD96998A2 /* AppConstants.swift in Sources */,
+				FC182C6D368CF67DFA9E421E /* Note.swift in Sources */,
+				7CB70428277692B17270794D /* FirebaseBootstrap.swift in Sources */,
+				1BB80416F546F7A88B495C0C /* NotesRepository.swift in Sources */,
+				933CB18581B5566299BBAF3F /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C5459B89CEFDD994ADAF9BE2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				49D791C976D1FE4B0BA06585 /* AppConstants.swift in Sources */,
+				0ECDA20D766C088BBF20DD83 /* Note.swift in Sources */,
+				48E12F1CB2FE9AA68B41C2D4 /* FirebaseBootstrap.swift in Sources */,
+				CB421796761AE6D18BA4349A /* NotesRepository.swift in Sources */,
+				9ABB1BF9084760123EED97A9 /* pnryNoteApp.swift in Sources */,
+				FC9570AEE607B8C320CD26A6 /* AuthManager.swift in Sources */,
+				E92DDDB5BBFFAAB053F81E30 /* TimelineViewModel.swift in Sources */,
+				75F7904381CF1065A3472469 /* SetupRequiredView.swift in Sources */,
+				171FAC97F2EC0E1CF4727E3E /* SignInView.swift in Sources */,
+				C07A9898F9E1C29B5C0B0BBF /* TimelineView.swift in Sources */,
+				816B862BB1A07826562003EB /* ComposerCardView.swift in Sources */,
+				A74D9BF2C911F639C1BBE6BD /* NoteRowView.swift in Sources */,
+				8263CCAB488F3E364A7719D3 /* LinkPreviewCardView.swift in Sources */,
+				497A3DB3863CB209D63C0D06 /* EditNoteSheet.swift in Sources */,
+				95C07C8A4E01996B10B99122 /* ImageLightboxView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		371CAA91518AC13263EC1F42 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6AF146342AD719B68633D9B5 /* pnryNoteShareExtension */;
+			targetProxy = 3E10D36E4F6452B279A41A09 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2D6D4B16C143B7C84AB4AA61 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = pnryNoteShareExtension/pnryNoteShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = pnryNoteShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pnrynote.app.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		43FA6DDA98C73CAA66E6024D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = pnryNote/pnryNote.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = pnryNote/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pnrynote.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		693B53001FE285784A57BAB7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = pnryNoteShareExtension/pnryNoteShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = pnryNoteShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pnrynote.app.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		71AB8EB18435CDE3C204F029 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC0011223344556677889901 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		D227FC3511A1F5DCE8977B4F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = pnryNote/pnryNote.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = pnryNote/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pnrynote.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		EC499ACEFE2E35793E096049 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC0011223344556677889901 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		312AEC4A30A709044C1B251A /* Build configuration list for PBXProject "pnryNote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EC499ACEFE2E35793E096049 /* Debug */,
+				71AB8EB18435CDE3C204F029 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5C984843A9CF915DAA65EDA8 /* Build configuration list for PBXNativeTarget "pnryNote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				43FA6DDA98C73CAA66E6024D /* Debug */,
+				D227FC3511A1F5DCE8977B4F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A95E4E37E1116B3687CF3FA9 /* Build configuration list for PBXNativeTarget "pnryNoteShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2D6D4B16C143B7C84AB4AA61 /* Debug */,
+				693B53001FE285784A57BAB7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		02319547CC48947E97B29A57 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 8.0.0;
+			};
+		};
+		64F582A3B6A6DCE663A1E3AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 11.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		48A6814DF80632855F66961C /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 64F582A3B6A6DCE663A1E3AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		67C1E64D3DA53F41B18DD628 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 64F582A3B6A6DCE663A1E3AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		A1B2C3D4E5F6012345678901 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 64F582A3B6A6DCE663A1E3AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		A1B2C3D4E5F6012345678902 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 64F582A3B6A6DCE663A1E3AB /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		C3F697DE2718EA21729FD5F2 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 02319547CC48947E97B29A57 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 1781F676DEDF5767F3243DB0 /* Project object */;
+}

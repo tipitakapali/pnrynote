@@ -1,0 +1,1023 @@
+import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  collection,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const MAX_IMAGES = 4;
+const MAX_IMAGE_DIM = 1024;
+const MAX_DATA_URL_CHARS = 180000;
+const DEMO_STORAGE_KEY = "pnrynote_demo_notes_v1";
+
+const URL_REGEX = /https?:\/\/[^\s<>"')\]}]+/gi;
+const TAG_REGEX = /(?:^|[\s(])#([a-zA-Z0-9_\u00C0-\u024F\u0E00-\u0E7F-]{1,40})/g;
+
+// DOM elements
+const authView = document.getElementById("auth-view");
+const appView = document.getElementById("app-view");
+const searchWrap = document.getElementById("search-wrap");
+const searchInput = document.getElementById("search-input");
+const searchClear = document.getElementById("search-clear");
+const userMenu = document.getElementById("user-menu");
+const userAvatar = document.getElementById("user-avatar");
+const userNameEl = document.getElementById("user-name");
+const signOutBtn = document.getElementById("sign-out-btn");
+const googleSignInBtn = document.getElementById("google-signin-btn");
+const authError = document.getElementById("auth-error");
+const configWarning = document.getElementById("config-warning");
+const demoModeBtn = document.getElementById("demo-mode-btn");
+const demoBanner = document.getElementById("demo-banner");
+const exitDemoBtn = document.getElementById("exit-demo-btn");
+const offlineBanner = document.getElementById("offline-banner");
+const themeToggle = document.getElementById("theme-toggle");
+
+const composerDropzone = document.getElementById("composer-dropzone");
+const composerForm = document.getElementById("composer-form");
+const composerAvatar = document.getElementById("composer-avatar");
+const composerText = document.getElementById("composer-text");
+const composerPreviews = document.getElementById("composer-previews");
+const composerHint = document.getElementById("composer-hint");
+const imageInput = document.getElementById("image-input");
+const attachImageBtn = document.getElementById("attach-image-btn");
+const postBtn = document.getElementById("post-btn");
+
+const tagFilters = document.getElementById("tag-filters");
+const notesFeed = document.getElementById("notes-feed");
+const feedLoading = document.getElementById("feed-loading");
+
+const editDialog = document.getElementById("edit-dialog");
+const editForm = document.getElementById("edit-form");
+const editTextarea = document.getElementById("edit-textarea");
+const deleteDialog = document.getElementById("delete-dialog");
+const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+const lightboxDialog = document.getElementById("lightbox-dialog");
+const lightboxImg = document.getElementById("lightbox-img");
+const lightboxOpenLink = document.getElementById("lightbox-open-link");
+const toastContainer = document.getElementById("toast-container");
+
+// State
+const state = {
+  configured: isFirebaseConfigured(firebaseConfig),
+  demoMode: false,
+  user: null,
+  notes: [],
+  filterMode: "all", // "all" | "pinned"
+  selectedTag: null,
+  searchQuery: "",
+  pendingImages: [], // { file, previewUrl }
+  editingNoteId: null,
+  deletingNoteId: null,
+  unsubscribeNotes: null,
+  isPosting: false
+};
+
+let auth = null;
+let db = null;
+
+// --- Theme Management (Modern Web Guidance) ---
+const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
+
+function getStoredColorScheme() {
+  try {
+    return localStorage.getItem("color-scheme");
+  } catch (_) {
+    return null;
+  }
+}
+
+function setStoredColorScheme(value) {
+  try {
+    if (value === null) {
+      localStorage.removeItem("color-scheme");
+    } else {
+      localStorage.setItem("color-scheme", value);
+    }
+  } catch (_) {}
+}
+
+themeToggle.addEventListener("click", () => {
+  const systemScheme = darkMedia.matches ? "dark" : "light";
+  const currentRendered = getStoredColorScheme() ?? systemScheme;
+  const target = currentRendered === "dark" ? "light" : "dark";
+
+  if (target === systemScheme) {
+    setStoredColorScheme(null);
+    colorSchemeMeta.content = "light dark";
+  } else {
+    setStoredColorScheme(target);
+    colorSchemeMeta.content = target;
+  }
+});
+
+window.addEventListener("storage", (event) => {
+  if (event.key === "color-scheme") {
+    colorSchemeMeta.content = event.newValue ?? "light dark";
+  }
+});
+
+// --- Dialog Light-Dismiss Fallback (Safari) ---
+document.querySelectorAll("dialog").forEach((dialog) => {
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const inside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (!inside) dialog.close();
+    });
+  }
+});
+
+document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-close-dialog");
+    document.getElementById(id)?.close();
+  });
+});
+
+// --- Offline Indicator ---
+function updateOnlineStatus() {
+  offlineBanner.hidden = navigator.onLine;
+}
+window.addEventListener("online", updateOnlineStatus);
+window.addEventListener("offline", updateOnlineStatus);
+updateOnlineStatus();
+
+// --- Parsers (matches iOS NoteParser) ---
+function extractURLs(text) {
+  const seen = new Set();
+  const result = [];
+  const matches = text.match(URL_REGEX) || [];
+  for (let raw of matches) {
+    // Trim trailing punctuation often attached in prose
+    raw = raw.replace(/[.,;:!?]+$/, "");
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        if (!seen.has(parsed.href)) {
+          seen.add(parsed.href);
+          result.push(parsed.href);
+        }
+      }
+    } catch (_) {}
+  }
+  return result;
+}
+
+function extractTags(text) {
+  const seen = new Set();
+  const result = [];
+  TAG_REGEX.lastIndex = 0;
+  let match;
+  while ((match = TAG_REGEX.exec(text)) !== null) {
+    const tag = match[1].toLowerCase();
+    if (!seen.has(tag)) {
+      seen.add(tag);
+      result.push(tag);
+    }
+  }
+  return result;
+}
+
+function showToast(message) {
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.textContent = message;
+  toastContainer.appendChild(toast);
+  setTimeout(() => toast.remove(), 2600);
+}
+
+function formatRelativeTime(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "Just now";
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+// --- Image Compression ---
+async function compressImageToDataURL(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const dimensions = [MAX_IMAGE_DIM, 768, 512];
+    const qualities = [0.75, 0.6, 0.45, 0.35];
+    let smallest = "";
+
+    for (const maxDim of dimensions) {
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(bitmap, 0, 0, width, height);
+
+      for (const quality of qualities) {
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        if (!smallest || dataUrl.length < smallest.length) {
+          smallest = dataUrl;
+        }
+        if (dataUrl.length <= MAX_DATA_URL_CHARS) {
+          return dataUrl;
+        }
+      }
+    }
+    return smallest;
+  } finally {
+    bitmap.close();
+  }
+}
+
+// --- Composer Image Handling ---
+function addPendingImages(files) {
+  const imageFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
+  if (imageFiles.length === 0) return;
+
+  const remaining = MAX_IMAGES - state.pendingImages.length;
+  if (remaining <= 0) {
+    showToast(`Maximum ${MAX_IMAGES} images per note`);
+    return;
+  }
+
+  for (const file of imageFiles.slice(0, remaining)) {
+    const previewUrl = URL.createObjectURL(file);
+    state.pendingImages.push({ file, previewUrl });
+  }
+  renderComposerPreviews();
+  updateComposerHint();
+}
+
+function clearPendingImages() {
+  for (const item of state.pendingImages) {
+    URL.revokeObjectURL(item.previewUrl);
+  }
+  state.pendingImages = [];
+  renderComposerPreviews();
+}
+
+function renderComposerPreviews() {
+  composerPreviews.replaceChildren();
+  composerPreviews.hidden = state.pendingImages.length === 0;
+
+  state.pendingImages.forEach((item, index) => {
+    const wrap = document.createElement("div");
+    wrap.className = "preview-item";
+
+    const img = document.createElement("img");
+    img.src = item.previewUrl;
+    img.alt = `Attachment ${index + 1}`;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "preview-remove";
+    removeBtn.setAttribute("aria-label", "Remove image");
+    removeBtn.textContent = "×";
+    removeBtn.addEventListener("click", () => {
+      URL.revokeObjectURL(item.previewUrl);
+      state.pendingImages.splice(index, 1);
+      renderComposerPreviews();
+      updateComposerHint();
+    });
+
+    wrap.append(img, removeBtn);
+    composerPreviews.appendChild(wrap);
+  });
+}
+
+function updateComposerHint() {
+  const text = composerText.value;
+  const tags = extractTags(text);
+  const urls = extractURLs(text);
+  const parts = [];
+  if (urls.length > 0) parts.push(`${urls.length} link${urls.length > 1 ? "s" : ""}`);
+  if (tags.length > 0) parts.push(`${tags.length} tag${tags.length > 1 ? "s" : ""}`);
+  if (state.pendingImages.length > 0) {
+    parts.push(`${state.pendingImages.length}/${MAX_IMAGES} image${state.pendingImages.length > 1 ? "s" : ""}`);
+  }
+  composerHint.textContent = parts.join(" · ");
+  postBtn.disabled = state.isPosting || (text.trim().length === 0 && state.pendingImages.length === 0);
+}
+
+attachImageBtn.addEventListener("click", () => imageInput.click());
+imageInput.addEventListener("change", () => {
+  if (imageInput.files) addPendingImages(imageInput.files);
+  imageInput.value = "";
+});
+
+composerText.addEventListener("input", updateComposerHint);
+composerText.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+    event.preventDefault();
+    composerForm.requestSubmit();
+  }
+});
+
+composerText.addEventListener("paste", (event) => {
+  const items = event.clipboardData?.items;
+  if (!items) return;
+  const files = [];
+  for (const item of items) {
+    if (item.kind === "file" && item.type.startsWith("image/")) {
+      const file = item.getAsFile();
+      if (file) files.push(file);
+    }
+  }
+  if (files.length > 0) {
+    addPendingImages(files);
+  }
+});
+
+composerDropzone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  composerDropzone.classList.add("drag-over");
+});
+
+composerDropzone.addEventListener("dragleave", () => {
+  composerDropzone.classList.remove("drag-over");
+});
+
+composerDropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  composerDropzone.classList.remove("drag-over");
+  if (event.dataTransfer?.files) {
+    addPendingImages(event.dataTransfer.files);
+  }
+});
+
+// --- Search & Filter ---
+searchInput.addEventListener("input", () => {
+  state.searchQuery = searchInput.value.trim().toLowerCase();
+  searchClear.hidden = state.searchQuery.length === 0;
+  renderFeed();
+});
+
+searchClear.addEventListener("click", () => {
+  searchInput.value = "";
+  state.searchQuery = "";
+  searchClear.hidden = true;
+  renderFeed();
+  searchInput.focus();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "/" &&
+    !appView.hidden &&
+    document.activeElement?.tagName !== "INPUT" &&
+    document.activeElement?.tagName !== "TEXTAREA"
+  ) {
+    event.preventDefault();
+    searchInput.focus();
+  }
+});
+
+document.querySelectorAll(".filter-chip[data-filter]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.filterMode = btn.getAttribute("data-filter");
+    state.selectedTag = null;
+    updateFilterUI();
+    renderFeed();
+  });
+});
+
+function updateFilterUI() {
+  document.querySelectorAll(".filter-chip[data-filter]").forEach((btn) => {
+    const mode = btn.getAttribute("data-filter");
+    btn.classList.toggle("active", state.selectedTag === null && state.filterMode === mode);
+  });
+  renderTagFilters();
+}
+
+function renderTagFilters() {
+  const counts = new Map();
+  for (const note of state.notes) {
+    for (const tag of note.tags || []) {
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+
+  const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  tagFilters.replaceChildren();
+
+  for (const [tag, count] of sorted) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "filter-chip";
+    if (state.selectedTag === tag) btn.classList.add("active");
+    btn.textContent = `#${tag} (${count})`;
+    btn.addEventListener("click", () => {
+      state.selectedTag = state.selectedTag === tag ? null : tag;
+      updateFilterUI();
+      renderFeed();
+    });
+    tagFilters.appendChild(btn);
+  }
+}
+
+// --- Rendering Notes (Zero innerHTML with user data) ---
+function appendRichText(container, text) {
+  const tokenRegex = /(https?:\/\/[^\s<>"')\]}]+|(?:^|[\s(])#[a-zA-Z0-9_\u00C0-\u024F\u0E00-\u0E7F-]{1,40})/gi;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    const full = match[0];
+    let start = match.index;
+
+    if (start > lastIndex) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex, start)));
+    }
+
+    if (full.startsWith("http://") || full.startsWith("https://")) {
+      const cleaned = full.replace(/[.,;:!?]+$/, "");
+      const trailing = full.slice(cleaned.length);
+      try {
+        const url = new URL(cleaned);
+        const link = document.createElement("a");
+        link.className = "note-link";
+        link.href = url.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = cleaned;
+        container.appendChild(link);
+        if (trailing) container.appendChild(document.createTextNode(trailing));
+      } catch (_) {
+        container.appendChild(document.createTextNode(full));
+      }
+    } else {
+      const hashPos = full.indexOf("#");
+      if (hashPos > 0) {
+        container.appendChild(document.createTextNode(full.slice(0, hashPos)));
+      }
+      const tagToken = full.slice(hashPos);
+      const tagName = tagToken.slice(1).toLowerCase();
+      const tagBtn = document.createElement("button");
+      tagBtn.type = "button";
+      tagBtn.className = "inline-tag";
+      tagBtn.textContent = tagToken;
+      tagBtn.addEventListener("click", () => {
+        state.selectedTag = state.selectedTag === tagName ? null : tagName;
+        updateFilterUI();
+        renderFeed();
+      });
+      container.appendChild(tagBtn);
+    }
+
+    lastIndex = match.index + full.length;
+  }
+
+  if (lastIndex < text.length) {
+    container.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
+function getFilteredNotes() {
+  const pinned = [];
+  const unpinned = [];
+
+  for (const note of state.notes) {
+    if (state.filterMode === "pinned" && !note.isPinned) continue;
+    if (state.selectedTag && !(note.tags || []).includes(state.selectedTag)) continue;
+
+    if (state.searchQuery) {
+      const haystack = [
+        note.text || "",
+        note.linkTitle || "",
+        ...(note.urls || []),
+        ...(note.tags || []).map((t) => `#${t}`)
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(state.searchQuery)) continue;
+    }
+
+    if (note.isPinned) {
+      pinned.push(note);
+    } else {
+      unpinned.push(note);
+    }
+  }
+
+  return [...pinned, ...unpinned];
+}
+
+function renderFeed() {
+  feedLoading.hidden = true;
+  const visible = getFilteredNotes();
+  notesFeed.replaceChildren();
+
+  if (visible.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    const h3 = document.createElement("h3");
+    const p = document.createElement("p");
+
+    if (state.notes.length === 0) {
+      h3.textContent = "No notes yet";
+      p.textContent = "Write a quick note, paste a URL, or drop a screenshot above.";
+    } else {
+      h3.textContent = "No matching notes";
+      p.textContent = "Try clearing your search or hashtag filter.";
+    }
+
+    empty.append(h3, p);
+    notesFeed.appendChild(empty);
+    return;
+  }
+
+  for (const note of visible) {
+    notesFeed.appendChild(buildNoteCard(note));
+  }
+}
+
+function buildNoteCard(note) {
+  const article = document.createElement("article");
+  article.className = "note-card";
+
+  // Header
+  const header = document.createElement("div");
+  header.className = "note-header";
+
+  const meta = document.createElement("div");
+  meta.className = "note-meta";
+
+  if (note.isPinned) {
+    const pinBadge = document.createElement("span");
+    pinBadge.className = "pin-badge";
+    pinBadge.textContent = "★ Pinned";
+    meta.appendChild(pinBadge);
+  }
+
+  const timeEl = document.createElement("time");
+  const created = note.createdAt instanceof Date ? note.createdAt : new Date();
+  timeEl.dateTime = created.toISOString();
+  timeEl.title = created.toLocaleString();
+  timeEl.textContent = formatRelativeTime(created);
+  meta.appendChild(timeEl);
+
+  if (note.source && note.source !== "web") {
+    const sourceEl = document.createElement("span");
+    sourceEl.className = "source-badge";
+    sourceEl.textContent = note.source === "ios-share" ? "iOS Share" : "iOS";
+    meta.appendChild(sourceEl);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "note-actions";
+
+  const pinBtn = document.createElement("button");
+  pinBtn.type = "button";
+  pinBtn.className = "icon-btn small";
+  pinBtn.title = note.isPinned ? "Unpin note" : "Pin note";
+  pinBtn.setAttribute("aria-label", pinBtn.title);
+  pinBtn.textContent = note.isPinned ? "★" : "☆";
+  pinBtn.addEventListener("click", () => handleTogglePin(note));
+
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "icon-btn small";
+  copyBtn.title = "Copy note";
+  copyBtn.setAttribute("aria-label", "Copy note");
+  copyBtn.textContent = "⧉";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(note.text || "");
+      showToast("Copied to clipboard");
+    } catch (_) {
+      showToast("Could not copy");
+    }
+  });
+
+  const editBtn = document.createElement("button");
+  editBtn.type = "button";
+  editBtn.className = "icon-btn small";
+  editBtn.title = "Edit note";
+  editBtn.setAttribute("aria-label", "Edit note");
+  editBtn.textContent = "✎";
+  editBtn.addEventListener("click", () => {
+    state.editingNoteId = note.id;
+    editTextarea.value = note.text || "";
+    editDialog.showModal();
+  });
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.type = "button";
+  deleteBtn.className = "icon-btn small";
+  deleteBtn.title = "Delete note";
+  deleteBtn.setAttribute("aria-label", "Delete note");
+  deleteBtn.textContent = "🗑";
+  deleteBtn.addEventListener("click", () => {
+    state.deletingNoteId = note.id;
+    deleteDialog.showModal();
+  });
+
+  actions.append(pinBtn, copyBtn, editBtn, deleteBtn);
+  header.append(meta, actions);
+  article.appendChild(header);
+
+  // Body text
+  if (note.text) {
+    const body = document.createElement("div");
+    body.className = "note-text";
+    appendRichText(body, note.text);
+    article.appendChild(body);
+  }
+
+  // Optional link title card (captured from iOS Share Extension)
+  if (note.linkTitle && Array.isArray(note.urls) && note.urls.length > 0) {
+    try {
+      const parsed = new URL(note.urls[0]);
+      const card = document.createElement("div");
+      card.className = "note-link-title";
+      const link = document.createElement("a");
+      link.href = parsed.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = note.linkTitle;
+      const domain = document.createElement("div");
+      domain.className = "note-link-domain";
+      domain.textContent = parsed.hostname;
+      card.append(link, domain);
+      article.appendChild(card);
+    } catch (_) {}
+  }
+
+  // Images
+  const images = note.imageUrls || [];
+  if (images.length > 0) {
+    const grid = document.createElement("div");
+    grid.className = `note-images count-${Math.min(images.length, 4)}`;
+
+    for (const url of images) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "note-image-btn";
+      btn.setAttribute("aria-label", "View image");
+
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "Note attachment";
+      img.loading = "lazy";
+
+      btn.addEventListener("click", () => {
+        lightboxImg.src = url;
+        lightboxOpenLink.href = url;
+        if (url.startsWith("data:")) {
+          lightboxOpenLink.removeAttribute("target");
+          lightboxOpenLink.download = "pnrynote-image.jpg";
+          lightboxOpenLink.textContent = "Download";
+        } else {
+          lightboxOpenLink.removeAttribute("download");
+          lightboxOpenLink.target = "_blank";
+          lightboxOpenLink.textContent = "Open original";
+        }
+        lightboxDialog.showModal();
+      });
+
+      btn.appendChild(img);
+      grid.appendChild(btn);
+    }
+    article.appendChild(grid);
+  }
+
+  return article;
+}
+
+// --- CRUD Operations ---
+composerForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = composerText.value.trim();
+  if (!text && state.pendingImages.length === 0) return;
+  if (state.isPosting) return;
+
+  state.isPosting = true;
+  postBtn.disabled = true;
+  postBtn.textContent = "Posting...";
+
+  try {
+    const urls = extractURLs(text);
+    const tags = extractTags(text);
+
+    const imageUrls = await Promise.all(
+      state.pendingImages.map((item) => compressImageToDataURL(item.file))
+    );
+
+    if (state.demoMode) {
+      const demoNote = {
+        id: crypto.randomUUID(),
+        text,
+        urls,
+        linkTitle: null,
+        tags,
+        imageUrls,
+        isPinned: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        source: "web"
+      };
+      state.notes.unshift(demoNote);
+      saveDemoNotes();
+      updateFilterUI();
+      renderFeed();
+    } else if (state.user) {
+      const notesCol = collection(db, "users", state.user.uid, "notes");
+      const noteRef = doc(notesCol);
+
+      await setDoc(noteRef, {
+        text,
+        urls,
+        linkTitle: null,
+        tags,
+        imageUrls,
+        isPinned: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        source: "web"
+      });
+    }
+
+    composerText.value = "";
+    clearPendingImages();
+    updateComposerHint();
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to post note");
+  } finally {
+    state.isPosting = false;
+    postBtn.textContent = "Post";
+    updateComposerHint();
+  }
+});
+
+editForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const noteId = state.editingNoteId;
+  const newText = editTextarea.value.trim();
+  if (!noteId || !newText) return;
+
+  const urls = extractURLs(newText);
+  const tags = extractTags(newText);
+
+  try {
+    if (state.demoMode) {
+      const target = state.notes.find((n) => n.id === noteId);
+      if (target) {
+        target.text = newText;
+        target.urls = urls;
+        target.tags = tags;
+        target.updatedAt = new Date();
+        saveDemoNotes();
+        updateFilterUI();
+        renderFeed();
+      }
+    } else if (state.user) {
+      await updateDoc(doc(db, "users", state.user.uid, "notes", noteId), {
+        text: newText,
+        urls,
+        tags,
+        updatedAt: serverTimestamp()
+      });
+    }
+    editDialog.close();
+    showToast("Note updated");
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to update note");
+  }
+});
+
+async function handleTogglePin(note) {
+  try {
+    if (state.demoMode) {
+      note.isPinned = !note.isPinned;
+      saveDemoNotes();
+      renderFeed();
+    } else if (state.user) {
+      await updateDoc(doc(db, "users", state.user.uid, "notes", note.id), {
+        isPinned: !note.isPinned,
+        updatedAt: serverTimestamp()
+      });
+    }
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to update pin");
+  }
+}
+
+confirmDeleteBtn.addEventListener("click", async () => {
+  const noteId = state.deletingNoteId;
+  if (!noteId) return;
+
+  try {
+    if (state.demoMode) {
+      state.notes = state.notes.filter((n) => n.id !== noteId);
+      saveDemoNotes();
+      updateFilterUI();
+      renderFeed();
+    } else if (state.user) {
+      await deleteDoc(doc(db, "users", state.user.uid, "notes", noteId));
+    }
+    deleteDialog.close();
+    showToast("Note deleted");
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to delete note");
+  }
+});
+
+// --- Demo Mode ---
+function loadDemoNotes() {
+  try {
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return parsed.map((n) => ({
+        ...n,
+        createdAt: new Date(n.createdAt),
+        updatedAt: new Date(n.updatedAt)
+      }));
+    }
+  } catch (_) {}
+  return [
+    {
+      id: "demo-1",
+      text: "Welcome to pnryNote! Paste any URL like https://firebase.google.com or add #ideas #reading to organize your thoughts.",
+      urls: ["https://firebase.google.com"],
+      linkTitle: "Firebase | Google's Mobile and Web App Development Platform",
+      tags: ["ideas", "reading"],
+      imageUrls: [],
+      imagePaths: [],
+      isPinned: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      source: "web"
+    }
+  ];
+}
+
+function saveDemoNotes() {
+  try {
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state.notes));
+  } catch (_) {}
+}
+
+function enterDemoMode() {
+  state.demoMode = true;
+  state.notes = loadDemoNotes();
+  authView.hidden = true;
+  appView.hidden = false;
+  searchWrap.hidden = false;
+  userMenu.hidden = true;
+  demoBanner.hidden = false;
+  updateFilterUI();
+  renderFeed();
+  updateComposerHint();
+}
+
+function exitDemoMode() {
+  state.demoMode = false;
+  state.notes = [];
+  demoBanner.hidden = true;
+  appView.hidden = true;
+  searchWrap.hidden = true;
+  authView.hidden = false;
+}
+
+demoModeBtn.addEventListener("click", enterDemoMode);
+exitDemoBtn.addEventListener("click", exitDemoMode);
+
+// --- Firebase Initialization & Auth ---
+function showSignedInUI(user) {
+  state.user = user;
+  authView.hidden = true;
+  appView.hidden = false;
+  searchWrap.hidden = false;
+  userMenu.hidden = false;
+  demoBanner.hidden = true;
+
+  userNameEl.textContent = user.displayName || user.email || "Signed in";
+  if (user.photoURL) {
+    userAvatar.src = user.photoURL;
+    userAvatar.hidden = false;
+    composerAvatar.src = user.photoURL;
+    composerAvatar.hidden = false;
+  } else {
+    userAvatar.hidden = true;
+    composerAvatar.hidden = true;
+  }
+
+  feedLoading.hidden = false;
+  const q = query(
+    collection(db, "users", user.uid, "notes"),
+    orderBy("createdAt", "desc")
+  );
+  state.unsubscribeNotes = onSnapshot(
+    q,
+    (snapshot) => {
+      state.notes = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          ...data,
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(),
+          updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date()
+        };
+      });
+      updateFilterUI();
+      renderFeed();
+    },
+    (err) => {
+      console.error(err);
+      feedLoading.hidden = true;
+      showToast("Error syncing notes");
+    }
+  );
+  updateComposerHint();
+}
+
+function showSignedOutUI() {
+  if (state.unsubscribeNotes) {
+    state.unsubscribeNotes();
+    state.unsubscribeNotes = null;
+  }
+  state.user = null;
+  state.notes = [];
+  authView.hidden = false;
+  appView.hidden = true;
+  searchWrap.hidden = true;
+  userMenu.hidden = true;
+}
+
+if (!state.configured) {
+  configWarning.hidden = false;
+  googleSignInBtn.disabled = true;
+  googleSignInBtn.title = "Configure web/firebase-config.js first";
+  showSignedOutUI();
+} else {
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+
+  try {
+    db = initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    });
+  } catch (_) {
+    db = getFirestore(app);
+  }
+
+  const provider = new GoogleAuthProvider();
+  googleSignInBtn.addEventListener("click", async () => {
+    authError.hidden = true;
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (err) {
+      if (err?.code === "auth/popup-blocked") {
+        await signInWithRedirect(auth, provider);
+      } else {
+        authError.textContent = err?.message || "Sign-in failed";
+        authError.hidden = false;
+      }
+    }
+  });
+
+  signOutBtn.addEventListener("click", () => signOut(auth));
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      showSignedInUI(user);
+    } else {
+      showSignedOutUI();
+    }
+  });
+}

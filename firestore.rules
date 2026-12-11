@@ -1,0 +1,30 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isValidNote(data) {
+      return data.text is string
+        && data.text.size() <= 20000
+        && data.urls is list
+        && data.urls.size() <= 50
+        && data.tags is list
+        && data.tags.size() <= 50
+        && data.imageUrls is list
+        && data.imageUrls.size() <= 4
+        && data.isPinned is bool
+        && data.source in ['ios', 'ios-share', 'web']
+        && (data.text.size() > 0 || data.imageUrls.size() > 0);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && isValidNote(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
