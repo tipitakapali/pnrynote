@@ -2,7 +2,6 @@
 .firebase/
 .firebaserc
 firebase-debug.log
-docs/firebase-config.js
 web/firebase-config.js
 ios/pnryNote/GoogleService-Info.plist
 ios/Config/Local.xcconfig

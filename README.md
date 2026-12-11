@@ -14,7 +14,7 @@ pnryNote_Firebase/
 │   ├── index.html
 │   ├── styles.css
 │   ├── app.js
-│   ├── firebase-config.js        # Local config (gitignored; copy from firebase-config.example.js)
+│   ├── firebase-config.js        # Firebase Web config (committed for GitHub Pages; replace when forking)
 │   ├── firebase-config.example.js
 │   └── favicon.svg
 └── ios/                          # Native SwiftUI iOS app + Share Extension
