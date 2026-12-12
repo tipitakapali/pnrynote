@@ -649,63 +649,252 @@ function renderTagFilters() {
   }
 }
 
-// --- Rendering Notes (Zero innerHTML with user data) ---
-function appendRichText(container, text) {
-  const tokenRegex = /(https?:\/\/[^\s<>"')\]}]+|(?:^|[\s(])#[a-zA-Z0-9_\u00C0-\u024F\u0E00-\u0E7F-]{1,40})/gi;
+// --- Rendering Notes (Markdown, Zero innerHTML with user data) ---
+function createSafeLink(href, label) {
+  const parsed = new URL(href);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return document.createTextNode(label);
+  }
+  const link = document.createElement("a");
+  link.className = "note-link";
+  link.href = parsed.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = label;
+  return link;
+}
+
+function createInlineTagButton(tagToken) {
+  const tagName = tagToken.slice(1).toLowerCase();
+  const tagBtn = document.createElement("button");
+  tagBtn.type = "button";
+  tagBtn.className = "inline-tag";
+  tagBtn.textContent = tagToken;
+  tagBtn.addEventListener("click", () => {
+    state.selectedTag = state.selectedTag === tagName ? null : tagName;
+    updateFilterUI();
+    renderFeed();
+    if (state.selectedTag) {
+      fetchTagNotesFromServer(state.selectedTag);
+    }
+  });
+  return tagBtn;
+}
+
+function appendInlineMarkdown(parent, text, depth = 0) {
+  if (!text) return;
+  if (depth >= 3) {
+    parent.appendChild(document.createTextNode(text));
+    return;
+  }
+
+  const inlineRegex =
+    /(`[^`\n]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|(?<!\*)\*(?:[^*\s][^*\n]*?[^*\s]|[^*\s])\*(?!\*)|https?:\/\/[^\s<>"')\]}]+|(?:^|[\s(])#[a-zA-Z0-9_\u00C0-\u024F\u0E00-\u0E7F-]{1,40})/gi;
+
   let lastIndex = 0;
   let match;
 
-  while ((match = tokenRegex.exec(text)) !== null) {
+  while ((match = inlineRegex.exec(text)) !== null) {
     const full = match[0];
-    let start = match.index;
+    const start = match.index;
 
     if (start > lastIndex) {
-      container.appendChild(document.createTextNode(text.slice(lastIndex, start)));
+      parent.appendChild(document.createTextNode(text.slice(lastIndex, start)));
     }
 
-    if (full.startsWith("http://") || full.startsWith("https://")) {
+    if (full.startsWith("`") && full.endsWith("`")) {
+      const code = document.createElement("code");
+      code.className = "md-inline-code";
+      code.textContent = full.slice(1, -1);
+      parent.appendChild(code);
+    } else if (full.startsWith("[")) {
+      const mdLink = full.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i);
+      if (mdLink) {
+        try {
+          parent.appendChild(createSafeLink(mdLink[2], mdLink[1]));
+        } catch (_) {
+          parent.appendChild(document.createTextNode(full));
+        }
+      } else {
+        parent.appendChild(document.createTextNode(full));
+      }
+    } else if (
+      (full.startsWith("**") && full.endsWith("**")) ||
+      (full.startsWith("__") && full.endsWith("__"))
+    ) {
+      const strong = document.createElement("strong");
+      appendInlineMarkdown(strong, full.slice(2, -2), depth + 1);
+      parent.appendChild(strong);
+    } else if (full.startsWith("~~") && full.endsWith("~~")) {
+      const del = document.createElement("del");
+      appendInlineMarkdown(del, full.slice(2, -2), depth + 1);
+      parent.appendChild(del);
+    } else if (full.startsWith("*") && full.endsWith("*")) {
+      const em = document.createElement("em");
+      appendInlineMarkdown(em, full.slice(1, -1), depth + 1);
+      parent.appendChild(em);
+    } else if (/^https?:\/\//i.test(full)) {
       const cleaned = full.replace(/[.,;:!?]+$/, "");
       const trailing = full.slice(cleaned.length);
       try {
-        const url = new URL(cleaned);
-        const link = document.createElement("a");
-        link.className = "note-link";
-        link.href = url.href;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = cleaned;
-        container.appendChild(link);
-        if (trailing) container.appendChild(document.createTextNode(trailing));
+        parent.appendChild(createSafeLink(cleaned, cleaned));
+        if (trailing) parent.appendChild(document.createTextNode(trailing));
       } catch (_) {
-        container.appendChild(document.createTextNode(full));
+        parent.appendChild(document.createTextNode(full));
       }
     } else {
       const hashPos = full.indexOf("#");
       if (hashPos > 0) {
-        container.appendChild(document.createTextNode(full.slice(0, hashPos)));
+        parent.appendChild(document.createTextNode(full.slice(0, hashPos)));
       }
-      const tagToken = full.slice(hashPos);
-      const tagName = tagToken.slice(1).toLowerCase();
-      const tagBtn = document.createElement("button");
-      tagBtn.type = "button";
-      tagBtn.className = "inline-tag";
-      tagBtn.textContent = tagToken;
-      tagBtn.addEventListener("click", () => {
-        state.selectedTag = state.selectedTag === tagName ? null : tagName;
-        updateFilterUI();
-        renderFeed();
-        if (state.selectedTag) {
-          fetchTagNotesFromServer(state.selectedTag);
-        }
-      });
-      container.appendChild(tagBtn);
+      parent.appendChild(createInlineTagButton(full.slice(hashPos)));
     }
 
-    lastIndex = match.index + full.length;
+    lastIndex = start + full.length;
   }
 
   if (lastIndex < text.length) {
-    container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
+function renderMarkdown(container, text) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Fenced code block
+    if (/^```/.test(line.trim())) {
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !/^```/.test(lines[i].trim())) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      const pre = document.createElement("pre");
+      pre.className = "md-code-block";
+      const code = document.createElement("code");
+      code.textContent = codeLines.join("\n");
+      pre.appendChild(code);
+      container.appendChild(pre);
+      continue;
+    }
+
+    // Blank line
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    // Heading (# .. ### with required space so #hashtag stays a paragraph)
+    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const h = document.createElement("div");
+      h.className = `md-heading md-h${level}`;
+      appendInlineMarkdown(h, headingMatch[2]);
+      container.appendChild(h);
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line.trim())) {
+      const hr = document.createElement("hr");
+      hr.className = "md-hr";
+      container.appendChild(hr);
+      i++;
+      continue;
+    }
+
+    // Blockquote
+    if (/^>\s?/.test(line)) {
+      const bq = document.createElement("blockquote");
+      bq.className = "md-quote";
+      let first = true;
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        if (!first) bq.appendChild(document.createElement("br"));
+        first = false;
+        appendInlineMarkdown(bq, lines[i].replace(/^>\s?/, ""));
+        i++;
+      }
+      container.appendChild(bq);
+      continue;
+    }
+
+    // Task list item
+    const taskMatch = line.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
+    if (taskMatch) {
+      const isChecked = taskMatch[1].toLowerCase() === "x";
+      const row = document.createElement("div");
+      row.className = isChecked ? "md-task is-checked" : "md-task";
+      const box = document.createElement("span");
+      box.className = "md-task-box";
+      box.textContent = isChecked ? "✓" : "";
+      const label = document.createElement("span");
+      label.className = "md-task-text";
+      appendInlineMarkdown(label, taskMatch[2]);
+      row.append(box, label);
+      container.appendChild(row);
+      i++;
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*]\s+/.test(line)) {
+      const ul = document.createElement("ul");
+      ul.className = "md-list";
+      while (
+        i < lines.length &&
+        /^[-*]\s+/.test(lines[i]) &&
+        !/^[-*]\s+\[([ xX])\]\s+/.test(lines[i])
+      ) {
+        const li = document.createElement("li");
+        appendInlineMarkdown(li, lines[i].replace(/^[-*]\s+/, ""));
+        ul.appendChild(li);
+        i++;
+      }
+      container.appendChild(ul);
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\.\s+/.test(line)) {
+      const ol = document.createElement("ol");
+      ol.className = "md-list";
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        const li = document.createElement("li");
+        appendInlineMarkdown(li, lines[i].replace(/^\d+\.\s+/, ""));
+        ol.appendChild(li);
+        i++;
+      }
+      container.appendChild(ol);
+      continue;
+    }
+
+    // Paragraph
+    const p = document.createElement("p");
+    p.className = "md-p";
+    let firstLine = true;
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^```/.test(lines[i].trim()) &&
+      !/^(#{1,3})\s+/.test(lines[i]) &&
+      !/^(?:-{3,}|\*{3,}|_{3,})\s*$/.test(lines[i].trim()) &&
+      !/^>\s?/.test(lines[i]) &&
+      !/^[-*]\s+/.test(lines[i]) &&
+      !/^\d+\.\s+/.test(lines[i])
+    ) {
+      if (!firstLine) p.appendChild(document.createElement("br"));
+      firstLine = false;
+      appendInlineMarkdown(p, lines[i]);
+      i++;
+    }
+    container.appendChild(p);
   }
 }
 
@@ -895,7 +1084,7 @@ function buildNoteCard(note) {
   if (note.text) {
     const body = document.createElement("div");
     body.className = "note-text";
-    appendRichText(body, note.text);
+    renderMarkdown(body, note.text);
     article.appendChild(body);
   }
 
