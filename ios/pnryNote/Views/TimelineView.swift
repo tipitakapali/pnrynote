@@ -17,7 +17,8 @@ struct TimelineView: View {
     @State private var isShowingComposer = false
     @State private var isShowingUserSheet = false
     @State private var isBarsVisible = true
-    @State private var lastScrollY: CGFloat = 0
+    @State private var previousScrollY: CGFloat = 0
+    @State private var anchorScrollY: CGFloat = 0
     @FocusState private var isSearchFocused: Bool
 
     var body: some View {
@@ -25,15 +26,9 @@ struct TimelineView: View {
             ScrollViewReader { scrollProxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        GeometryReader { geo in
-                            Color.clear
-                                .preference(
-                                    key: ScrollOffsetPreferenceKey.self,
-                                    value: geo.frame(in: .named("timelineScroll")).minY
-                                )
-                        }
-                        .frame(height: 0)
-                        .id("feedTop")
+                        Color.clear
+                            .frame(height: 0)
+                            .id("feedTop")
 
                         filterStrip
                             .padding(.top, isSearchVisible ? 4 : 54)
@@ -101,9 +96,8 @@ struct TimelineView: View {
                     }
                     .padding(.bottom, 92)
                 }
-                .coordinateSpace(name: "timelineScroll")
-                .onPreferenceChange(ScrollOffsetPreferenceKey.self) { offsetY in
-                    handleScrollOffset(offsetY)
+                .trackScrollY { scrollY in
+                    handleScrollY(scrollY)
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if isSearchVisible {
@@ -113,7 +107,7 @@ struct TimelineView: View {
                 .overlay(alignment: .top) {
                     if !isSearchVisible {
                         topFloatingBar
-                            .offset(y: isBarsVisible ? 0 : -110)
+                            .offset(y: isBarsVisible ? 0 : -140)
                             .opacity(isBarsVisible ? 1 : 0)
                             .allowsHitTesting(isBarsVisible)
                     }
@@ -147,7 +141,7 @@ struct TimelineView: View {
                         }
                     )
                     .padding(.bottom, 10)
-                    .offset(y: isBarsVisible ? 0 : 120)
+                    .offset(y: isBarsVisible ? 0 : 140)
                     .opacity(isBarsVisible ? 1 : 0)
                     .allowsHitTesting(isBarsVisible)
                 }
@@ -216,33 +210,44 @@ struct TimelineView: View {
         }
     }
 
-    private func handleScrollOffset(_ offsetY: CGFloat) {
-        if offsetY >= -16 {
+    private func handleScrollY(_ scrollY: CGFloat) {
+        if scrollY <= 16 {
             if !isBarsVisible {
                 withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
                     isBarsVisible = true
                 }
             }
-            lastScrollY = offsetY
+            previousScrollY = scrollY
+            anchorScrollY = scrollY
             return
         }
 
-        let delta = offsetY - lastScrollY
-        if delta < -12 {
-            if isBarsVisible {
-                withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
-                    isBarsVisible = false
-                }
+        if scrollY > previousScrollY {
+            if anchorScrollY > previousScrollY {
+                anchorScrollY = previousScrollY
             }
-            lastScrollY = offsetY
-        } else if delta > 12 {
-            if !isBarsVisible {
-                withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
-                    isBarsVisible = true
+            if scrollY - anchorScrollY >= 16 {
+                if isBarsVisible {
+                    withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
+                        isBarsVisible = false
+                    }
                 }
+                anchorScrollY = scrollY
             }
-            lastScrollY = offsetY
+        } else if scrollY < previousScrollY {
+            if anchorScrollY < previousScrollY {
+                anchorScrollY = previousScrollY
+            }
+            if anchorScrollY - scrollY >= 12 {
+                if !isBarsVisible {
+                    withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
+                        isBarsVisible = true
+                    }
+                }
+                anchorScrollY = scrollY
+            }
         }
+        previousScrollY = scrollY
     }
 
     private var topFloatingBar: some View {
@@ -346,6 +351,29 @@ struct TimelineView: View {
 }
 
 private extension View {
+    @ViewBuilder
+    func trackScrollY(_ onChange: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            self.onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top
+            } action: { _, newValue in
+                onChange(newValue)
+            }
+        } else {
+            self
+                .coordinateSpace(name: "timelineScroll")
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(
+                            key: ScrollOffsetPreferenceKey.self,
+                            value: -geo.frame(in: .named("timelineScroll")).minY
+                        )
+                    }
+                )
+                .onPreferenceChange(ScrollOffsetPreferenceKey.self, perform: onChange)
+        }
+    }
+
     @ViewBuilder
     func liquidGlassCapsule() -> some View {
         if #available(iOS 26.0, *) {
@@ -508,13 +536,46 @@ private struct UserAccountSheet: View {
                     }
                     .pickerStyle(.segmented)
 
-                    Picker("Font Size", selection: $noteFontSize) {
-                        Text("Small").tag(14.0)
-                        Text("Medium").tag(16.0)
-                        Text("Large").tag(19.0)
-                        Text("XL").tag(22.0)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Font Size")
+                            Spacer()
+                            Text("\(Int(noteFontSize)) pt")
+                                .monospacedDigit()
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.secondary)
+                            if Int(noteFontSize) != 16 {
+                                Button("Reset") {
+                                    noteFontSize = 16
+                                }
+                                .font(.caption.weight(.semibold))
+                                .buttonStyle(.borderless)
+                            }
+                        }
+
+                        HStack(spacing: 12) {
+                            Button {
+                                noteFontSize = max(12, noteFontSize - 1)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                                    .font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(noteFontSize <= 12)
+
+                            Slider(value: $noteFontSize, in: 12...48, step: 1)
+
+                            Button {
+                                noteFontSize = min(48, noteFontSize + 1)
+                            } label: {
+                                Image(systemName: "plus.circle")
+                                    .font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(noteFontSize >= 48)
+                        }
                     }
-                    .pickerStyle(.segmented)
+                    .padding(.vertical, 4)
 
                     Text("Preview: Quick notes look like this.")
                         .font(.system(size: noteFontSize))

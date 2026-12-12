@@ -207,12 +207,17 @@
       </div>
 
       <div class="settings-group">
-        <span class="settings-label">Font Size</span>
-        <div class="segmented-control" role="group" aria-label="Font Size">
-          <button type="button" class="segmented-btn" data-font-size="14px">Small</button>
-          <button type="button" class="segmented-btn" data-font-size="16px">Medium</button>
-          <button type="button" class="segmented-btn" data-font-size="18px">Large</button>
-          <button type="button" class="segmented-btn" data-font-size="21px">XL</button>
+        <div class="settings-header-row">
+          <label for="font-size-slider" class="settings-label">Font Size</label>
+          <div class="font-size-meta">
+            <span id="font-size-value" class="font-size-value">16px</span>
+            <button type="button" id="font-size-reset" class="btn-link" hidden>Reset</button>
+          </div>
+        </div>
+        <div class="font-size-slider-row">
+          <button type="button" id="font-size-dec" class="icon-btn small" aria-label="Decrease font size">−</button>
+          <input id="font-size-slider" type="range" min="12" max="48" step="1" value="16">
+          <button type="button" id="font-size-inc" class="icon-btn small" aria-label="Increase font size">+</button>
         </div>
         <div class="font-preview">Preview: Quick notes look like this.</div>
       </div>

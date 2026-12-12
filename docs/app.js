@@ -183,22 +183,38 @@ function syncThemeChoiceUI() {
   });
 }
 
-function applyFontSize(size) {
-  document.documentElement.style.setProperty("--note-font-size", size);
+const fontSizeSlider = document.getElementById("font-size-slider");
+const fontSizeValue = document.getElementById("font-size-value");
+const fontSizeDec = document.getElementById("font-size-dec");
+const fontSizeInc = document.getElementById("font-size-inc");
+const fontSizeReset = document.getElementById("font-size-reset");
+
+function applyFontSizePx(px) {
+  const clamped = Math.min(48, Math.max(12, Math.round(Number(px) || 16)));
+  const sizeStr = `${clamped}px`;
+  document.documentElement.style.setProperty("--note-font-size", sizeStr);
   try {
-    localStorage.setItem("note-font-size", size);
+    localStorage.setItem("note-font-size", sizeStr);
   } catch (_) {}
-  syncFontSizeUI();
+  syncFontSizeUI(clamped);
 }
 
-function syncFontSizeUI() {
-  let current = "16px";
-  try {
-    current = localStorage.getItem("note-font-size") || "16px";
-  } catch (_) {}
-  document.querySelectorAll("[data-font-size]").forEach((btn) => {
-    btn.classList.toggle("active", btn.getAttribute("data-font-size") === current);
-  });
+function syncFontSizeUI(explicitPx = null) {
+  let px = explicitPx;
+  if (px === null) {
+    try {
+      const stored = localStorage.getItem("note-font-size");
+      px = stored ? parseInt(stored, 10) : 16;
+    } catch (_) {
+      px = 16;
+    }
+  }
+  if (!Number.isFinite(px) || px < 12 || px > 48) px = 16;
+  fontSizeSlider.value = String(px);
+  fontSizeValue.textContent = `${px}px`;
+  fontSizeReset.hidden = px === 16;
+  fontSizeDec.disabled = px <= 12;
+  fontSizeInc.disabled = px >= 48;
 }
 
 themeToggle.addEventListener("click", toggleColorTheme);
@@ -209,10 +225,20 @@ document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
   });
 });
 
-document.querySelectorAll("[data-font-size]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    applyFontSize(btn.getAttribute("data-font-size"));
-  });
+fontSizeSlider.addEventListener("input", () => {
+  applyFontSizePx(fontSizeSlider.value);
+});
+
+fontSizeDec.addEventListener("click", () => {
+  applyFontSizePx(Number(fontSizeSlider.value) - 1);
+});
+
+fontSizeInc.addEventListener("click", () => {
+  applyFontSizePx(Number(fontSizeSlider.value) + 1);
+});
+
+fontSizeReset.addEventListener("click", () => {
+  applyFontSizePx(16);
 });
 
 syncThemeChoiceUI();
@@ -524,28 +550,43 @@ topUserBtn.addEventListener("click", () => {
   userDialog.showModal();
 });
 
-let lastScrollY = window.scrollY;
+let prevScrollY = window.scrollY;
+let anchorScrollY = window.scrollY;
 window.addEventListener(
   "scroll",
   () => {
     if (floatingBar.hidden) return;
-    const currentY = window.scrollY;
+    const currentY = Math.max(0, window.scrollY);
     if (currentY < 24) {
       floatingBar.classList.remove("is-hidden");
       topBar.classList.remove("is-hidden");
-      lastScrollY = currentY;
+      prevScrollY = currentY;
+      anchorScrollY = currentY;
       return;
     }
-    const delta = currentY - lastScrollY;
-    if (delta > 12) {
-      floatingBar.classList.add("is-hidden");
-      if (searchBar.hidden) topBar.classList.add("is-hidden");
-      lastScrollY = currentY;
-    } else if (delta < -12) {
-      floatingBar.classList.remove("is-hidden");
-      topBar.classList.remove("is-hidden");
-      lastScrollY = currentY;
+
+    // Ignore bottom rubber-band bounce
+    if (currentY + window.innerHeight >= document.documentElement.scrollHeight - 4) {
+      prevScrollY = currentY;
+      return;
     }
+
+    if (currentY > prevScrollY) {
+      if (anchorScrollY > prevScrollY) anchorScrollY = prevScrollY;
+      if (currentY - anchorScrollY >= 16) {
+        floatingBar.classList.add("is-hidden");
+        if (searchBar.hidden) topBar.classList.add("is-hidden");
+        anchorScrollY = currentY;
+      }
+    } else if (currentY < prevScrollY) {
+      if (anchorScrollY < prevScrollY) anchorScrollY = prevScrollY;
+      if (anchorScrollY - currentY >= 12) {
+        floatingBar.classList.remove("is-hidden");
+        topBar.classList.remove("is-hidden");
+        anchorScrollY = currentY;
+      }
+    }
+    prevScrollY = currentY;
   },
   { passive: true }
 );
