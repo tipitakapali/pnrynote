@@ -20,6 +20,7 @@ struct TimelineView: View {
     @State private var previousScrollY: CGFloat = 0
     @State private var anchorScrollY: CGFloat = 0
     @FocusState private var isSearchFocused: Bool
+    private let quickActionRouter = QuickActionRouter.shared
 
     var body: some View {
         NavigationStack {
@@ -162,6 +163,12 @@ struct TimelineView: View {
                     await viewModel.fetchTagMatchesIfNeeded(uid: user.uid, tag: tag)
                 }
             }
+            .onAppear {
+                consumePendingQuickAction()
+            }
+            .onChange(of: quickActionRouter.pendingAction) { _, _ in
+                consumePendingQuickAction()
+            }
             .onDisappear {
                 viewModel.stopListening()
             }
@@ -207,6 +214,21 @@ struct TimelineView: View {
             } message: {
                 Text(viewModel.errorMessage ?? "")
             }
+        }
+    }
+
+    private func consumePendingQuickAction() {
+        guard let action = quickActionRouter.pendingAction else { return }
+        quickActionRouter.pendingAction = nil
+        switch action {
+        case .newPost:
+            isShowingComposer = true
+        case .search:
+            withAnimation(.easeInOut(duration: 0.2)) {
+                isSearchVisible = true
+                isBarsVisible = true
+            }
+            isSearchFocused = true
         }
     }
 
