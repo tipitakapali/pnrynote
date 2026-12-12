@@ -83,8 +83,8 @@
 		BAAE1174E5E1862A0BC6A1AA /* NoteRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteRowView.swift; path = pnryNote/Views/NoteRowView.swift; sourceTree = "<group>"; };
 		C183726E4B4C6491BB9D3AB8 /* pnryNoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = pnryNoteApp.swift; path = pnryNote/pnryNoteApp.swift; sourceTree = "<group>"; };
 		C590479967CB9A4ACEF427A5 /* NotesRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotesRepository.swift; path = Shared/NotesRepository.swift; sourceTree = "<group>"; };
-		CC0011223344556677889901 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Base.xcconfig; path = Config/Base.xcconfig; sourceTree = "<group>"; };
 		CA11BA39A6E4814FD11036D2 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SignInView.swift; path = pnryNote/Views/SignInView.swift; sourceTree = "<group>"; };
+		CC0011223344556677889901 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Base.xcconfig; path = Config/Base.xcconfig; sourceTree = "<group>"; };
 		E17614A5E3885E2B1090E781 /* SetupRequiredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SetupRequiredView.swift; path = pnryNote/Views/SetupRequiredView.swift; sourceTree = "<group>"; };
 		EC3B661AEF03EE508501A895 /* AppConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppConstants.swift; path = Shared/AppConstants.swift; sourceTree = "<group>"; };
 		F0F04F3435857C7E5F9ED6BD /* TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TimelineView.swift; path = pnryNote/Views/TimelineView.swift; sourceTree = "<group>"; };
@@ -305,7 +305,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = pnryNoteShareExtension/pnryNoteShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = pnryNoteShareExtension/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;
@@ -331,7 +331,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = pnryNote/pnryNote.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = pnryNote/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;
@@ -355,7 +355,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = pnryNoteShareExtension/pnryNoteShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = pnryNoteShareExtension/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;
@@ -394,7 +394,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = pnryNote/pnryNote.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = pnryNote/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = pnryNote;

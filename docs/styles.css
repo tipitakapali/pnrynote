@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --note-font-size: 16px;
 
   --bg-light: #ffffff;
   --bg-dark: #0f1419;
@@ -153,6 +154,41 @@ body {
   background: var(--header-bg);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.top-bar.is-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.top-user-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  background: light-dark(rgba(255, 255, 255, 0.72), rgba(28, 30, 34, 0.72));
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.18));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.top-user-btn[hidden] {
+  display: none;
+}
+
+.top-user-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 .top-bar-inner {
@@ -723,7 +759,7 @@ button {
 .note-text {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 15px;
+  font-size: var(--note-font-size);
   line-height: 1.5;
 }
 
@@ -1008,7 +1044,7 @@ button {
   display: none;
 }
 
-/* Floating Glass Bottom Bar */
+/* Floating Liquid Glass Bottom Bar */
 .floating-bar {
   position: fixed;
   left: 50%;
@@ -1020,11 +1056,14 @@ button {
   gap: 4px;
   padding: 5px;
   border-radius: 999px;
-  background: light-dark(rgba(255, 255, 255, 0.72), rgba(28, 30, 34, 0.72));
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.16));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  background: light-dark(rgba(255, 255, 255, 0.65), rgba(28, 30, 36, 0.65));
+  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
+  border: 1px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.2));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.28);
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
 }
 
@@ -1044,15 +1083,15 @@ button {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 68px;
-  padding: 7px 10px;
+  min-width: 84px;
+  padding: 7px 12px;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
 .floating-bar-btn svg {
@@ -1065,8 +1104,59 @@ button {
 }
 
 .floating-bar-btn.active {
-  background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.14));
+  background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.16));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
   color: var(--text);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.segmented-control {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.segmented-btn {
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.segmented-btn.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.font-preview {
+  font-size: var(--note-font-size);
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
 }
 
 .user-dialog-profile {

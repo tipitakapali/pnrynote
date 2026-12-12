@@ -92,6 +92,13 @@ final class NotesRepository {
         return NotesPage(notes: notes, lastDocument: pageDocs.last, hasMore: hasMore)
     }
 
+    func fetchNotes(uid: String, matchingTag tag: String) async throws -> [Note] {
+        let snapshot = try await notesCollection(uid: uid)
+            .whereField("tags", arrayContains: tag)
+            .getDocuments()
+        return snapshot.documents.compactMap { try? $0.data(as: Note.self) }
+    }
+
     func createNote(
         uid: String,
         text: String,

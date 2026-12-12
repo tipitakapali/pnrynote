@@ -16,7 +16,7 @@ struct TimelineView: View {
     @State private var isSearchVisible = false
     @State private var isShowingComposer = false
     @State private var isShowingUserSheet = false
-    @State private var isFloatingBarVisible = true
+    @State private var isBarsVisible = true
     @State private var lastScrollY: CGFloat = 0
     @FocusState private var isSearchFocused: Bool
 
@@ -36,10 +36,14 @@ struct TimelineView: View {
                         .id("feedTop")
 
                         filterStrip
+                            .padding(.top, isSearchVisible ? 4 : 54)
                         Divider()
 
                         if viewModel.isLoading && viewModel.notes.isEmpty {
                             ProgressView("Loading notes...")
+                                .padding(.vertical, 48)
+                        } else if viewModel.filteredNotes.isEmpty && viewModel.isSearchingAll {
+                            ProgressView("Searching older notes...")
                                 .padding(.vertical, 48)
                         } else if viewModel.filteredNotes.isEmpty {
                             ContentUnavailableView(
@@ -75,7 +79,10 @@ struct TimelineView: View {
                                 Divider()
                             }
 
-                            if viewModel.isLoadingMore {
+                            if viewModel.isSearchingAll {
+                                ProgressView("Searching older notes...")
+                                    .padding(.vertical, 16)
+                            } else if viewModel.isLoadingMore {
                                 ProgressView()
                                     .padding(.vertical, 20)
                             } else if viewModel.hasMore {
@@ -101,6 +108,14 @@ struct TimelineView: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if isSearchVisible {
                         searchBar
+                    }
+                }
+                .overlay(alignment: .top) {
+                    if !isSearchVisible {
+                        topFloatingBar
+                            .offset(y: isBarsVisible ? 0 : -110)
+                            .opacity(isBarsVisible ? 1 : 0)
+                            .allowsHitTesting(isBarsVisible)
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -129,20 +144,29 @@ struct TimelineView: View {
                         },
                         onPost: {
                             isShowingComposer = true
-                        },
-                        onUser: {
-                            isShowingUserSheet = true
                         }
                     )
                     .padding(.bottom, 10)
-                    .offset(y: isFloatingBarVisible ? 0 : 120)
-                    .opacity(isFloatingBarVisible ? 1 : 0)
-                    .allowsHitTesting(isFloatingBarVisible)
+                    .offset(y: isBarsVisible ? 0 : 120)
+                    .opacity(isBarsVisible ? 1 : 0)
+                    .allowsHitTesting(isBarsVisible)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
             .task(id: user.uid) {
                 viewModel.startListening(uid: user.uid)
+            }
+            .task(id: viewModel.searchText) {
+                let query = viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard query.count >= 2, viewModel.hasMore else { return }
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                await viewModel.loadAllForSearch(uid: user.uid)
+            }
+            .task(id: viewModel.selectedTag) {
+                if let tag = viewModel.selectedTag {
+                    await viewModel.fetchTagMatchesIfNeeded(uid: user.uid, tag: tag)
+                }
             }
             .onDisappear {
                 viewModel.stopListening()
@@ -159,7 +183,7 @@ struct TimelineView: View {
                         authManager.signOut()
                     }
                 )
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
             }
             .sheet(item: $viewModel.editingNote) { note in
                 EditNoteSheet(note: note) { updatedText in
@@ -194,9 +218,9 @@ struct TimelineView: View {
 
     private func handleScrollOffset(_ offsetY: CGFloat) {
         if offsetY >= -16 {
-            if !isFloatingBarVisible {
+            if !isBarsVisible {
                 withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
-                    isFloatingBarVisible = true
+                    isBarsVisible = true
                 }
             }
             lastScrollY = offsetY
@@ -205,20 +229,46 @@ struct TimelineView: View {
 
         let delta = offsetY - lastScrollY
         if delta < -12 {
-            if isFloatingBarVisible {
+            if isBarsVisible {
                 withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
-                    isFloatingBarVisible = false
+                    isBarsVisible = false
                 }
             }
             lastScrollY = offsetY
         } else if delta > 12 {
-            if !isFloatingBarVisible {
+            if !isBarsVisible {
                 withAnimation(.spring(duration: 0.28, bounce: 0.1)) {
-                    isFloatingBarVisible = true
+                    isBarsVisible = true
                 }
             }
             lastScrollY = offsetY
         }
+    }
+
+    private var topFloatingBar: some View {
+        HStack {
+            Text("pnryNote")
+                .font(.headline.weight(.bold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .liquidGlassCapsule()
+
+            Spacer()
+
+            Button {
+                isShowingUserSheet = true
+            } label: {
+                Image(systemName: "person.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 38, height: 38)
+                    .liquidGlassCircle()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("User & Settings")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
     }
 
     private var searchBar: some View {
@@ -295,12 +345,73 @@ struct TimelineView: View {
     }
 }
 
+private extension View {
+    @ViewBuilder
+    func liquidGlassCapsule() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.03)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.55), Color.white.opacity(0.1)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.85
+                        )
+                )
+                .shadow(color: Color.black.opacity(0.24), radius: 16, y: 6)
+        }
+    }
+
+    @ViewBuilder
+    func liquidGlassCircle() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Circle())
+                .background(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.03)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle()
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.55), Color.white.opacity(0.1)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.85
+                        )
+                )
+                .shadow(color: Color.black.opacity(0.22), radius: 10, y: 4)
+        }
+    }
+}
+
 private struct FloatingBottomBar: View {
     let isSearchActive: Bool
     let onHome: () -> Void
     let onSearch: () -> Void
     let onPost: () -> Void
-    let onUser: () -> Void
 
     var body: some View {
         HStack(spacing: 4) {
@@ -324,29 +435,9 @@ private struct FloatingBottomBar: View {
                 isActive: false,
                 action: onPost
             )
-
-            FloatingBarButton(
-                title: "User",
-                systemImage: "person",
-                isActive: false,
-                action: onUser
-            )
         }
         .padding(5)
-        .background(.ultraThinMaterial, in: Capsule())
-        .background(Color.primary.opacity(0.06), in: Capsule())
-        .overlay(
-            Capsule()
-                .stroke(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.35), Color.white.opacity(0.08)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.75
-                )
-        )
-        .shadow(color: Color.black.opacity(0.25), radius: 16, y: 6)
+        .liquidGlassCapsule()
         .padding(.horizontal, 20)
     }
 }
@@ -366,11 +457,11 @@ private struct FloatingBarButton: View {
                     .font(.system(size: 11, weight: isActive ? .semibold : .medium))
             }
             .foregroundStyle(isActive ? Color.primary : Color.secondary)
-            .frame(minWidth: 68)
+            .frame(minWidth: 82)
             .padding(.vertical, 7)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
             .background(
-                isActive ? Color.primary.opacity(0.12) : Color.clear,
+                isActive ? Color.primary.opacity(0.14) : Color.clear,
                 in: Capsule()
             )
         }
@@ -383,6 +474,8 @@ private struct UserAccountSheet: View {
     let notesCount: Int
     let onSignOut: () -> Void
 
+    @AppStorage("appTheme") private var appTheme = "system"
+    @AppStorage("noteFontSize") private var noteFontSize: Double = 16
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -407,6 +500,27 @@ private struct UserAccountSheet: View {
                     .padding(.vertical, 4)
                 }
 
+                Section("Appearance") {
+                    Picker("Theme", selection: $appTheme) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+
+                    Picker("Font Size", selection: $noteFontSize) {
+                        Text("Small").tag(14.0)
+                        Text("Medium").tag(16.0)
+                        Text("Large").tag(19.0)
+                        Text("XL").tag(22.0)
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text("Preview: Quick notes look like this.")
+                        .font(.system(size: noteFontSize))
+                        .foregroundStyle(.secondary)
+                }
+
                 Section {
                     LabeledContent("Loaded Notes", value: "\(notesCount)")
                 }
@@ -417,7 +531,7 @@ private struct UserAccountSheet: View {
                     }
                 }
             }
-            .navigationTitle("Account")
+            .navigationTitle("User & Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

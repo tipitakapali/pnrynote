@@ -29,6 +29,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const PAGE_SIZE = 20;
+const SEARCH_BATCH_SIZE = 100;
 const MAX_IMAGES = 4;
 const MAX_IMAGE_DIM = 1024;
 const MAX_DATA_URL_CHARS = 180000;
@@ -45,22 +46,20 @@ const searchBar = document.getElementById("search-bar");
 const searchInput = document.getElementById("search-input");
 const searchClear = document.getElementById("search-clear");
 const searchDoneBtn = document.getElementById("search-done-btn");
+const topUserBtn = document.getElementById("top-user-btn");
+const topUserAvatar = document.getElementById("top-user-avatar");
+const topUserIcon = document.getElementById("top-user-icon");
 const floatingBar = document.getElementById("floating-bar");
 const navHomeBtn = document.getElementById("nav-home-btn");
 const navSearchBtn = document.getElementById("nav-search-btn");
 const navPostBtn = document.getElementById("nav-post-btn");
-const navUserBtn = document.getElementById("nav-user-btn");
 const composeDialog = document.getElementById("compose-dialog");
 const userDialog = document.getElementById("user-dialog");
 const userDialogAvatar = document.getElementById("user-dialog-avatar");
 const userDialogName = document.getElementById("user-dialog-name");
 const userDialogEmail = document.getElementById("user-dialog-email");
-const userThemeToggle = document.getElementById("user-theme-toggle");
 const userSignOutBtn = document.getElementById("user-sign-out-btn");
 const userMenu = document.getElementById("user-menu");
-const userAvatar = document.getElementById("user-avatar");
-const userNameEl = document.getElementById("user-name");
-const signOutBtn = document.getElementById("sign-out-btn");
 const googleSignInBtn = document.getElementById("google-signin-btn");
 const authError = document.getElementById("auth-error");
 const configWarning = document.getElementById("config-warning");
@@ -107,9 +106,13 @@ const state = {
   pinnedNotes: [],
   liveNotes: [],
   olderNotes: [],
+  tagMatchedNotes: [],
   lastCursorDoc: null,
   hasMore: false,
   isLoadingMore: false,
+  isSearchingAll: false,
+  searchDebounceTimer: null,
+  fetchedTags: new Set(),
   hasLoadedOlderPages: false,
   demoVisibleCount: PAGE_SIZE,
   filterMode: "all", // "all" | "pinned"
@@ -162,12 +165,67 @@ function toggleColorTheme() {
   }
 }
 
+function applyThemeChoice(choice) {
+  if (choice === "system") {
+    setStoredColorScheme(null);
+    colorSchemeMeta.content = "light dark";
+  } else {
+    setStoredColorScheme(choice);
+    colorSchemeMeta.content = choice;
+  }
+  syncThemeChoiceUI();
+}
+
+function syncThemeChoiceUI() {
+  const current = getStoredColorScheme() ?? "system";
+  document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-theme-choice") === current);
+  });
+}
+
+function applyFontSize(size) {
+  document.documentElement.style.setProperty("--note-font-size", size);
+  try {
+    localStorage.setItem("note-font-size", size);
+  } catch (_) {}
+  syncFontSizeUI();
+}
+
+function syncFontSizeUI() {
+  let current = "16px";
+  try {
+    current = localStorage.getItem("note-font-size") || "16px";
+  } catch (_) {}
+  document.querySelectorAll("[data-font-size]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-font-size") === current);
+  });
+}
+
 themeToggle.addEventListener("click", toggleColorTheme);
-userThemeToggle.addEventListener("click", toggleColorTheme);
+
+document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    applyThemeChoice(btn.getAttribute("data-theme-choice"));
+  });
+});
+
+document.querySelectorAll("[data-font-size]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    applyFontSize(btn.getAttribute("data-font-size"));
+  });
+});
+
+syncThemeChoiceUI();
+syncFontSizeUI();
 
 window.addEventListener("storage", (event) => {
   if (event.key === "color-scheme") {
     colorSchemeMeta.content = event.newValue ?? "light dark";
+    syncThemeChoiceUI();
+  }
+  if (event.key === "note-font-size" && event.newValue) {
+    document.documentElement.style.setProperty("--note-font-size", event.newValue);
+    syncFontSizeUI();
   }
 });
 
@@ -415,6 +473,13 @@ searchInput.addEventListener("input", () => {
   state.searchQuery = searchInput.value.trim().toLowerCase();
   searchClear.hidden = state.searchQuery.length === 0;
   renderFeed();
+
+  clearTimeout(state.searchDebounceTimer);
+  if (state.searchQuery.length >= 2 && state.hasMore && !state.demoMode) {
+    state.searchDebounceTimer = setTimeout(() => {
+      searchRemainingPages();
+    }, 250);
+  }
 });
 
 searchClear.addEventListener("click", () => {
@@ -455,7 +520,7 @@ navPostBtn.addEventListener("click", () => {
   composerText.focus();
 });
 
-navUserBtn.addEventListener("click", () => {
+topUserBtn.addEventListener("click", () => {
   userDialog.showModal();
 });
 
@@ -467,15 +532,18 @@ window.addEventListener(
     const currentY = window.scrollY;
     if (currentY < 24) {
       floatingBar.classList.remove("is-hidden");
+      topBar.classList.remove("is-hidden");
       lastScrollY = currentY;
       return;
     }
     const delta = currentY - lastScrollY;
     if (delta > 12) {
       floatingBar.classList.add("is-hidden");
+      if (searchBar.hidden) topBar.classList.add("is-hidden");
       lastScrollY = currentY;
     } else if (delta < -12) {
       floatingBar.classList.remove("is-hidden");
+      topBar.classList.remove("is-hidden");
       lastScrollY = currentY;
     }
   },
@@ -532,6 +600,9 @@ function renderTagFilters() {
       state.selectedTag = state.selectedTag === tag ? null : tag;
       updateFilterUI();
       renderFeed();
+      if (state.selectedTag) {
+        fetchTagNotesFromServer(state.selectedTag);
+      }
     });
     tagFilters.appendChild(btn);
   }
@@ -582,6 +653,9 @@ function appendRichText(container, text) {
         state.selectedTag = state.selectedTag === tagName ? null : tagName;
         updateFilterUI();
         renderFeed();
+        if (state.selectedTag) {
+          fetchTagNotesFromServer(state.selectedTag);
+        }
       });
       container.appendChild(tagBtn);
     }
@@ -621,6 +695,8 @@ function getFilteredNotes() {
     }
   }
 
+  pinned.sort((a, b) => (b.createdAt?.getTime?.() || 0) - (a.createdAt?.getTime?.() || 0));
+  unpinned.sort((a, b) => (b.createdAt?.getTime?.() || 0) - (a.createdAt?.getTime?.() || 0));
   return [...pinned, ...unpinned];
 }
 
@@ -635,7 +711,10 @@ function renderFeed() {
     const h3 = document.createElement("h3");
     const p = document.createElement("p");
 
-    if (state.notes.length === 0) {
+    if (state.isSearchingAll) {
+      h3.textContent = "Searching older notes...";
+      p.textContent = "Scanning your note history for matches.";
+    } else if (state.notes.length === 0) {
       h3.textContent = "No notes yet";
       p.textContent = "Write a quick note, paste a URL, or drop a screenshot above.";
     } else {
@@ -645,6 +724,7 @@ function renderFeed() {
 
     empty.append(h3, p);
     notesFeed.appendChild(empty);
+    updateFeedFooter();
     return;
   }
 
@@ -664,9 +744,12 @@ function updateFeedFooter() {
   const isFiltering =
     state.filterMode === "pinned" || state.selectedTag !== null || state.searchQuery.length > 0;
 
-  feedFooter.hidden = !state.hasMore && !state.isLoadingMore && state.notes.length <= PAGE_SIZE;
+  feedFooter.hidden = !state.hasMore && !state.isLoadingMore && !state.isSearchingAll && state.notes.length <= PAGE_SIZE;
 
-  if (state.isLoadingMore) {
+  if (state.isSearchingAll) {
+    loadMoreBtn.hidden = true;
+    feedFooterStatus.textContent = "Searching older notes...";
+  } else if (state.isLoadingMore) {
     loadMoreBtn.hidden = true;
     feedFooterStatus.textContent = "Loading more...";
   } else if (state.hasMore) {
@@ -936,16 +1019,18 @@ editForm.addEventListener("submit", async (event) => {
         tags,
         updatedAt: serverTimestamp()
       });
-      const olderTarget = state.olderNotes.find((n) => n.id === noteId);
-      if (olderTarget) {
-        olderTarget.text = newText;
-        olderTarget.urls = urls;
-        olderTarget.tags = tags;
-        olderTarget.updatedAt = new Date();
-        rebuildMergedNotes();
-        updateFilterUI();
-        renderFeed();
+      for (const list of [state.olderNotes, state.tagMatchedNotes]) {
+        const target = list.find((n) => n.id === noteId);
+        if (target) {
+          target.text = newText;
+          target.urls = urls;
+          target.tags = tags;
+          target.updatedAt = new Date();
+        }
       }
+      rebuildMergedNotes();
+      updateFilterUI();
+      renderFeed();
     }
     editDialog.close();
     showToast("Note updated");
@@ -967,12 +1052,14 @@ async function handleTogglePin(note) {
         isPinned: nextPinned,
         updatedAt: serverTimestamp()
       });
-      const olderTarget = state.olderNotes.find((n) => n.id === note.id);
-      if (olderTarget) {
-        olderTarget.isPinned = nextPinned;
-        rebuildMergedNotes();
-        renderFeed();
+      for (const list of [state.olderNotes, state.tagMatchedNotes]) {
+        const target = list.find((n) => n.id === note.id);
+        if (target) {
+          target.isPinned = nextPinned;
+        }
       }
+      rebuildMergedNotes();
+      renderFeed();
     }
   } catch (err) {
     console.error(err);
@@ -992,9 +1079,10 @@ confirmDeleteBtn.addEventListener("click", async () => {
       renderFeed();
     } else if (state.user) {
       await deleteDoc(doc(db, "users", state.user.uid, "notes", noteId));
-      const beforeLen = state.olderNotes.length;
+      const beforeLen = state.olderNotes.length + state.tagMatchedNotes.length;
       state.olderNotes = state.olderNotes.filter((n) => n.id !== noteId);
-      if (state.olderNotes.length !== beforeLen) {
+      state.tagMatchedNotes = state.tagMatchedNotes.filter((n) => n.id !== noteId);
+      if (state.olderNotes.length + state.tagMatchedNotes.length !== beforeLen) {
         rebuildMergedNotes();
         updateFilterUI();
         renderFeed();
@@ -1047,12 +1135,16 @@ function saveDemoNotes() {
 function enterDemoMode() {
   state.demoMode = true;
   state.notes = loadDemoNotes();
-  topBar.hidden = true;
+  topBar.hidden = false;
+  topBar.classList.remove("is-hidden");
+  themeToggle.hidden = true;
+  topUserBtn.hidden = false;
+  topUserAvatar.hidden = true;
+  topUserIcon.hidden = false;
   authView.hidden = true;
   appView.hidden = false;
   floatingBar.hidden = false;
   floatingBar.classList.remove("is-hidden");
-  userMenu.hidden = true;
   demoBanner.hidden = false;
   userDialogName.textContent = "Demo Mode";
   userDialogEmail.textContent = "Local browser storage only";
@@ -1067,6 +1159,9 @@ function exitDemoMode() {
   state.notes = [];
   demoBanner.hidden = true;
   topBar.hidden = false;
+  topBar.classList.remove("is-hidden");
+  themeToggle.hidden = false;
+  topUserBtn.hidden = true;
   appView.hidden = true;
   floatingBar.hidden = true;
   setSearchOpen(false);
@@ -1112,7 +1207,55 @@ function rebuildMergedNotes() {
       merged.push(n);
     }
   }
+  for (const n of state.tagMatchedNotes) {
+    if (!seen.has(n.id)) {
+      seen.add(n.id);
+      merged.push(n);
+    }
+  }
   state.notes = merged;
+}
+
+async function fetchNextPage(batchSize = PAGE_SIZE) {
+  if (!state.user || !state.lastCursorDoc || !state.hasMore || state.isLoadingMore) return 0;
+
+  state.isLoadingMore = true;
+  updateFeedFooter();
+
+  try {
+    const q = query(
+      collection(db, "users", state.user.uid, "notes"),
+      orderBy("createdAt", "desc"),
+      startAfter(state.lastCursorDoc),
+      limit(batchSize + 1)
+    );
+    const snap = await getDocs(q);
+    const pageDocs = snap.docs.slice(0, batchSize);
+    const existingIds = new Set(state.olderNotes.map((n) => n.id));
+
+    for (const d of pageDocs) {
+      if (!existingIds.has(d.id)) {
+        state.olderNotes.push(mapNoteDoc(d));
+      }
+    }
+
+    if (pageDocs.length > 0) {
+      state.lastCursorDoc = pageDocs[pageDocs.length - 1];
+    }
+    state.hasMore = snap.docs.length > batchSize;
+    state.hasLoadedOlderPages = true;
+    rebuildMergedNotes();
+    updateFilterUI();
+    renderFeed();
+    return pageDocs.length;
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to load more notes");
+    return -1;
+  } finally {
+    state.isLoadingMore = false;
+    updateFeedFooter();
+  }
 }
 
 async function loadMoreNotes() {
@@ -1125,42 +1268,50 @@ async function loadMoreNotes() {
     return;
   }
 
-  if (!state.user || !state.lastCursorDoc) return;
+  await fetchNextPage(PAGE_SIZE);
+}
 
-  state.isLoadingMore = true;
+async function searchRemainingPages() {
+  if (state.demoMode || !state.user || !state.hasMore || state.isSearchingAll || state.searchQuery.length < 2) {
+    return;
+  }
+  state.isSearchingAll = true;
+  renderFeed();
   updateFeedFooter();
+
+  try {
+    while (state.hasMore && state.searchQuery.length >= 2 && state.user && state.lastCursorDoc) {
+      const loaded = await fetchNextPage(SEARCH_BATCH_SIZE);
+      if (loaded <= 0) break;
+    }
+  } finally {
+    state.isSearchingAll = false;
+    renderFeed();
+    updateFeedFooter();
+  }
+}
+
+async function fetchTagNotesFromServer(tag) {
+  if (state.demoMode || !state.user || !state.hasMore || state.fetchedTags.has(tag)) return;
+  state.fetchedTags.add(tag);
 
   try {
     const q = query(
       collection(db, "users", state.user.uid, "notes"),
-      orderBy("createdAt", "desc"),
-      startAfter(state.lastCursorDoc),
-      limit(PAGE_SIZE + 1)
+      where("tags", "array-contains", tag)
     );
     const snap = await getDocs(q);
-    const pageDocs = snap.docs.slice(0, PAGE_SIZE);
-    const existingIds = new Set(state.olderNotes.map((n) => n.id));
-
-    for (const d of pageDocs) {
+    const existingIds = new Set(state.tagMatchedNotes.map((n) => n.id));
+    for (const d of snap.docs) {
       if (!existingIds.has(d.id)) {
-        state.olderNotes.push(mapNoteDoc(d));
+        state.tagMatchedNotes.push(mapNoteDoc(d));
       }
     }
-
-    if (pageDocs.length > 0) {
-      state.lastCursorDoc = pageDocs[pageDocs.length - 1];
-    }
-    state.hasMore = snap.docs.length > PAGE_SIZE;
-    state.hasLoadedOlderPages = true;
     rebuildMergedNotes();
     updateFilterUI();
     renderFeed();
   } catch (err) {
     console.error(err);
-    showToast("Failed to load more notes");
-  } finally {
-    state.isLoadingMore = false;
-    updateFeedFooter();
   }
 }
 
@@ -1182,31 +1333,37 @@ function showSignedInUI(user) {
   state.pinnedNotes = [];
   state.liveNotes = [];
   state.olderNotes = [];
+  state.tagMatchedNotes = [];
+  state.fetchedTags = new Set();
   state.lastCursorDoc = null;
   state.hasMore = false;
   state.isLoadingMore = false;
+  state.isSearchingAll = false;
   state.hasLoadedOlderPages = false;
 
-  topBar.hidden = true;
+  topBar.hidden = false;
+  topBar.classList.remove("is-hidden");
+  themeToggle.hidden = true;
+  topUserBtn.hidden = false;
   authView.hidden = true;
   appView.hidden = false;
   floatingBar.hidden = false;
   floatingBar.classList.remove("is-hidden");
-  userMenu.hidden = false;
   demoBanner.hidden = true;
 
-  userNameEl.textContent = user.displayName || user.email || "Signed in";
   userDialogName.textContent = user.displayName || "Signed in";
   userDialogEmail.textContent = user.email || "";
   if (user.photoURL) {
-    userAvatar.src = user.photoURL;
-    userAvatar.hidden = false;
+    topUserAvatar.src = user.photoURL;
+    topUserAvatar.hidden = false;
+    topUserIcon.hidden = true;
     userDialogAvatar.src = user.photoURL;
     userDialogAvatar.hidden = false;
     composerAvatar.src = user.photoURL;
     composerAvatar.hidden = false;
   } else {
-    userAvatar.hidden = true;
+    topUserAvatar.hidden = true;
+    topUserIcon.hidden = false;
     userDialogAvatar.hidden = true;
     composerAvatar.hidden = true;
   }
@@ -1265,15 +1422,20 @@ function showSignedOutUI() {
   state.pinnedNotes = [];
   state.liveNotes = [];
   state.olderNotes = [];
+  state.tagMatchedNotes = [];
+  state.fetchedTags = new Set();
   state.lastCursorDoc = null;
   state.hasMore = false;
+  state.isSearchingAll = false;
   state.hasLoadedOlderPages = false;
   topBar.hidden = false;
+  topBar.classList.remove("is-hidden");
+  themeToggle.hidden = false;
+  topUserBtn.hidden = true;
   authView.hidden = false;
   appView.hidden = true;
   floatingBar.hidden = true;
   searchBar.hidden = true;
-  userMenu.hidden = true;
 }
 
 if (!state.configured) {
@@ -1308,7 +1470,6 @@ if (!state.configured) {
     }
   });
 
-  signOutBtn.addEventListener("click", () => signOut(auth));
   userSignOutBtn.addEventListener("click", () => {
     userDialog.close();
     if (state.demoMode) {

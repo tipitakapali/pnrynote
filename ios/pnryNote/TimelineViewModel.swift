@@ -22,11 +22,14 @@ final class TimelineViewModel {
 
     var hasMore = false
     var isLoadingMore = false
+    var isSearchingAll = false
 
     private let repository = NotesRepository()
     private var pinnedNotes: [Note] = []
     private var liveNotes: [Note] = []
     private var olderNotes: [Note] = []
+    private var tagMatchedNotes: [Note] = []
+    private var fetchedTags: Set<String> = []
     private var lastCursorDocument: DocumentSnapshot?
     private var hasLoadedOlderPages = false
     private var pinnedListener: ListenerRegistration?
@@ -79,13 +82,13 @@ final class TimelineViewModel {
         var merged: [Note] = []
 
         let sortedPinned = pinnedNotes.sorted { $0.createdAt > $1.createdAt }
-        for note in sortedPinned + liveNotes + olderNotes {
+        for note in sortedPinned + liveNotes + olderNotes + tagMatchedNotes {
             let key = note.id ?? UUID().uuidString
             if seen.insert(key).inserted {
                 merged.append(note)
             }
         }
-        notes = merged
+        notes = merged.sorted { $0.createdAt > $1.createdAt }
     }
 
     func startListening(uid: String) {
@@ -94,8 +97,11 @@ final class TimelineViewModel {
         pinnedNotes = []
         liveNotes = []
         olderNotes = []
+        tagMatchedNotes = []
+        fetchedTags = []
         lastCursorDocument = nil
         hasMore = false
+        isSearchingAll = false
         hasLoadedOlderPages = false
 
         pinnedListener = repository.listenPinnedNotes(
@@ -172,6 +178,61 @@ final class TimelineViewModel {
         }
     }
 
+    func loadAllForSearch(uid: String) async {
+        guard hasMore, !isSearchingAll else { return }
+        isSearchingAll = true
+        defer { isSearchingAll = false }
+
+        while hasMore,
+              !Task.isCancelled,
+              !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            if isLoadingMore {
+                try? await Task.sleep(for: .milliseconds(100))
+                continue
+            }
+            guard let cursor = lastCursorDocument else { break }
+            do {
+                let page = try await repository.fetchOlderNotes(
+                    uid: uid,
+                    after: cursor,
+                    limit: AppConstants.searchBatchSize
+                )
+                let existingIDs = Set(olderNotes.compactMap(\.id))
+                for note in page.notes {
+                    if let id = note.id, !existingIDs.contains(id) {
+                        olderNotes.append(note)
+                    }
+                }
+                if let nextCursor = page.lastDocument {
+                    lastCursorDocument = nextCursor
+                }
+                hasMore = page.hasMore
+                hasLoadedOlderPages = true
+                rebuildMergedNotes()
+            } catch {
+                break
+            }
+        }
+    }
+
+    func fetchTagMatchesIfNeeded(uid: String, tag: String) async {
+        guard hasMore, !fetchedTags.contains(tag) else { return }
+        fetchedTags.insert(tag)
+        do {
+            let matches = try await repository.fetchNotes(uid: uid, matchingTag: tag)
+            let existingIDs = Set(tagMatchedNotes.compactMap(\.id))
+            for note in matches {
+                if let id = note.id, !existingIDs.contains(id) {
+                    tagMatchedNotes.append(note)
+                }
+            }
+            rebuildMergedNotes()
+        } catch {
+            // Best-effort; keep already-loaded matches
+        }
+    }
+
     func postNote(uid: String) async {
         let trimmed = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !selectedImages.isEmpty else { return }
@@ -214,6 +275,14 @@ final class TimelineViewModel {
                 olderNotes[idx].updatedAt = Date()
                 rebuildMergedNotes()
             }
+            if let idx = tagMatchedNotes.firstIndex(where: { $0.id == noteID }) {
+                let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
+                tagMatchedNotes[idx].text = trimmed
+                tagMatchedNotes[idx].urls = NoteParser.extractURLs(from: trimmed)
+                tagMatchedNotes[idx].tags = NoteParser.extractTags(from: trimmed)
+                tagMatchedNotes[idx].updatedAt = Date()
+                rebuildMergedNotes()
+            }
             editingNote = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -229,6 +298,10 @@ final class TimelineViewModel {
                 olderNotes[idx].isPinned = nextPinned
                 rebuildMergedNotes()
             }
+            if let idx = tagMatchedNotes.firstIndex(where: { $0.id == noteID }) {
+                tagMatchedNotes[idx].isPinned = nextPinned
+                rebuildMergedNotes()
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -238,9 +311,10 @@ final class TimelineViewModel {
         do {
             try await repository.deleteNote(uid: uid, note: note)
             if let noteID = note.id {
-                let beforeCount = olderNotes.count
+                let beforeCount = olderNotes.count + tagMatchedNotes.count
                 olderNotes.removeAll { $0.id == noteID }
-                if olderNotes.count != beforeCount {
+                tagMatchedNotes.removeAll { $0.id == noteID }
+                if olderNotes.count + tagMatchedNotes.count != beforeCount {
                     rebuildMergedNotes()
                 }
             }

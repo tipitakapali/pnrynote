@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 
 struct NoteRowView: View {
+    @AppStorage("noteFontSize") private var noteFontSize: Double = 16
+
     let note: Note
     let onTogglePin: () -> Void
     let onEdit: () -> Void
@@ -15,7 +17,7 @@ struct NoteRowView: View {
 
             if !note.text.isEmpty {
                 Text(attributedBody)
-                    .font(.body)
+                    .font(.system(size: noteFontSize))
                     .textSelection(.enabled)
             }
 

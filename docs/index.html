@@ -7,6 +7,8 @@
   <script>
     try {
       document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark";
+      const fs = localStorage.getItem("note-font-size");
+      if (fs) document.documentElement.style.setProperty("--note-font-size", fs);
     } catch (_) {}
   </script>
   <title>pnryNote — Private Notes</title>
@@ -37,11 +39,13 @@
             </svg>
           </button>
 
-          <div id="user-menu" class="user-menu" hidden>
-            <img id="user-avatar" class="avatar" src="" alt="" hidden>
-            <span id="user-name" class="user-name"></span>
-            <button type="button" id="sign-out-btn" class="btn-ghost">Sign out</button>
-          </div>
+          <button type="button" id="top-user-btn" class="top-user-btn" aria-label="User & Settings" title="User & Settings" hidden>
+            <img id="top-user-avatar" class="avatar small" src="" alt="" hidden>
+            <svg id="top-user-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/>
+            </svg>
+          </button>
         </div>
       </div>
     </header>
@@ -142,13 +146,6 @@
       </svg>
       <span>Post</span>
     </button>
-    <button type="button" id="nav-user-btn" class="floating-bar-btn">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
-        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/>
-      </svg>
-      <span>User</span>
-    </button>
   </nav>
 
   <!-- Compose Note Dialog -->
@@ -185,11 +182,11 @@
     </form>
   </dialog>
 
-  <!-- User Account Dialog -->
+  <!-- User Account & Settings Dialog -->
   <dialog id="user-dialog" class="modal-dialog" closedby="any" aria-labelledby="user-dialog-title">
     <div class="dialog-panel">
       <div class="dialog-header">
-        <h2 id="user-dialog-title">Account</h2>
+        <h2 id="user-dialog-title">User &amp; Settings</h2>
         <button type="button" class="icon-btn small" data-close-dialog="user-dialog" aria-label="Close">&times;</button>
       </div>
       <div class="user-dialog-profile">
@@ -199,8 +196,28 @@
           <div id="user-dialog-email" class="user-dialog-email"></div>
         </div>
       </div>
+
+      <div class="settings-group">
+        <span class="settings-label">Theme</span>
+        <div class="segmented-control" role="group" aria-label="Theme">
+          <button type="button" class="segmented-btn" data-theme-choice="system">System</button>
+          <button type="button" class="segmented-btn" data-theme-choice="light">Light</button>
+          <button type="button" class="segmented-btn" data-theme-choice="dark">Dark</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <span class="settings-label">Font Size</span>
+        <div class="segmented-control" role="group" aria-label="Font Size">
+          <button type="button" class="segmented-btn" data-font-size="14px">Small</button>
+          <button type="button" class="segmented-btn" data-font-size="16px">Medium</button>
+          <button type="button" class="segmented-btn" data-font-size="18px">Large</button>
+          <button type="button" class="segmented-btn" data-font-size="21px">XL</button>
+        </div>
+        <div class="font-preview">Preview: Quick notes look like this.</div>
+      </div>
+
       <div class="dialog-actions">
-        <button type="button" id="user-theme-toggle" class="btn-secondary">Toggle theme</button>
         <button type="button" id="user-sign-out-btn" class="btn-danger">Sign out</button>
       </div>
     </div>
